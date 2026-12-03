@@ -127,14 +127,39 @@ describe('user', () => {
   });
 });
 
-describe('dark mode', () => {
-  it('toggles dark mode on and off', async () => {
-    expect(store.getters.isDarkMode).toBe(false);
+describe('appearance', () => {
+  it('saves the appearance the user picks', async () => {
+    expect(store.getters.appearance).toBe('system');
 
-    await store.dispatch('toggleDarkMode');
-    expect(store.getters.isDarkMode).toBe(true);
+    await store.dispatch('setAppearance', 'dark');
 
-    await store.dispatch('toggleDarkMode');
-    expect(store.getters.isDarkMode).toBe(false);
+    expect(store.getters.appearance).toBe('dark');
+    expect(await saved('appearance')).toBe('dark');
+  });
+
+  it('loads the saved appearance', async () => {
+    await Preferences.set({ key: 'appearance', value: 'light' });
+
+    await store.dispatch('loadAppearance');
+
+    expect(store.getters.appearance).toBe('light');
+  });
+
+  it('uses the System appearance when the saved one is not a choice', async () => {
+    await Preferences.set({ key: 'appearance', value: 'true' });
+
+    await store.dispatch('loadAppearance');
+
+    expect(store.getters.appearance).toBe('system');
+  });
+
+  it('keeps the picked appearance when the saved one loads after it', async () => {
+    await Preferences.set({ key: 'appearance', value: 'light' });
+
+    const loading = store.dispatch('loadAppearance');
+    await store.dispatch('setAppearance', 'dark');
+    await loading;
+
+    expect(store.getters.appearance).toBe('dark');
   });
 });

@@ -8,6 +8,12 @@ const expectAboutPage = async (page: Page): Promise<void> => {
   await expect(visible(page.getByRole('heading', { name: 'About', level: 3 }))).toBeVisible();
 };
 
+const pickAppearance = async (menu: Locator, appearance: string): Promise<void> => {
+  const radio = menu.getByRole('radio', { name: appearance });
+  await radio.click();
+  await expect(radio).toBeChecked();
+};
+
 /* Opens the About page's More options popover. */
 const openAboutOptions = async (page: Page): Promise<Locator> => {
   await page.getByRole('tab', { name: 'About' }).click();
@@ -278,29 +284,52 @@ test.describe('Navigation', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 
-  test('the dark mode toggle switches the dark palette', async ({ page }) => {
+  test('the appearance choices switch the dark palette', async ({ page }) => {
     const html = page.locator('html');
     await expect(html).not.toHaveClass(/ion-palette-dark/);
 
     const menu = await openMenu(page);
-    const toggle = menu.getByRole('switch', { name: 'Dark Mode' });
-    await toggle.click();
-
-    await expect(toggle).toBeChecked();
+    await pickAppearance(menu, 'Dark');
     await expect(html).toHaveClass(/ion-palette-dark/);
 
-    await toggle.click();
-
-    await expect(toggle).not.toBeChecked();
+    await pickAppearance(menu, 'Light');
     await expect(html).not.toHaveClass(/ion-palette-dark/);
   });
 
-  test('the dark mode toggle is in the menu while logged in', async ({ page }) => {
+  test('the appearance choices are in the menu while logged in', async ({ page }) => {
     await login(page, 'ionitron');
 
     const menu = await openMenu(page);
     await expect(menu.getByRole('button', { name: 'Logout' })).toBeVisible();
-    await menu.getByRole('switch', { name: 'Dark Mode' }).click();
+    await pickAppearance(menu, 'Dark');
+
+    await expect(page.locator('html')).toHaveClass(/ion-palette-dark/);
+  });
+
+  test('the System appearance follows the system setting', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.reload();
+    const html = page.locator('html');
+    await expect(html).toHaveClass(/ion-palette-dark/);
+    const menu = await openMenu(page);
+    await expect(menu.getByRole('radio', { name: 'System' })).toBeChecked();
+
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(html).not.toHaveClass(/ion-palette-dark/);
+
+    await pickAppearance(menu, 'Dark');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await pickAppearance(menu, 'System');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(html).not.toHaveClass(/ion-palette-dark/);
+  });
+
+  test('the appearance is kept after a reload', async ({ page }) => {
+    const menu = await openMenu(page);
+    await pickAppearance(menu, 'Dark');
+    await expect(page.locator('html')).toHaveClass(/ion-palette-dark/);
+
+    await page.reload();
 
     await expect(page.locator('html')).toHaveClass(/ion-palette-dark/);
   });

@@ -1,7 +1,7 @@
 <template>
   <ion-app>
     <ion-split-pane content-id="main-content" v-if="!isTutorialPage">
-      <Menu :dark="dark" @dark-mode-changed="handleDarkModeChanged" />
+      <Menu />
       <ion-router-outlet id="main-content" />
     </ion-split-pane>
     <ion-router-outlet v-else />
@@ -12,12 +12,12 @@
 
 <script lang="ts">
 import { IonApp, IonSplitPane, IonRouterOutlet } from '@ionic/vue';
-import type { Ref } from 'vue';
-import { defineComponent, onMounted, ref, computed } from 'vue';
+import { defineComponent, onMounted, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import Menu from './components/Menu.vue';
 
+import { useSystemDarkMode } from '@/composables/useSystemDarkMode';
 import { useStore } from '@/store';
 
 export default defineComponent({
@@ -29,7 +29,6 @@ export default defineComponent({
     Menu,
   },
   setup() {
-    const dark: Ref<boolean> = ref(false);
     const route = useRoute();
     const store = useStore();
 
@@ -37,20 +36,24 @@ export default defineComponent({
       return route.name === 'tutorial';
     });
 
-    const handleDarkModeChanged = (newDarkValue: boolean) => {
-      dark.value = newDarkValue;
-      document.documentElement.classList.toggle('ion-palette-dark', newDarkValue);
-    };
+    const systemDarkMode = useSystemDarkMode();
+    const dark = computed(() => {
+      const appearance = store.getters.appearance;
+      return appearance === 'dark' || (appearance === 'system' && systemDarkMode.value);
+    });
+
+    watch(dark, (isDark) => document.documentElement.classList.toggle('ion-palette-dark', isDark), {
+      immediate: true,
+    });
 
     onMounted(async () => {
+      store.dispatch('loadAppearance');
       store.dispatch('loadSessionData');
       store.dispatch('loadSpeakerData');
       await store.dispatch('fetchTracks');
     });
 
     return {
-      dark,
-      handleDarkModeChanged,
       isTutorialPage,
     };
   },
