@@ -33,7 +33,8 @@ vi.mock('@ionic/vue', async () => ({
     'IonMenuToggle',
     'IonTitle',
     'IonToolbar',
-    'IonToggle',
+    'IonRadio',
+    'IonRadioGroup',
   ),
   menuController: { enable: vi.fn().mockResolvedValue(undefined) },
 }));
@@ -77,19 +78,17 @@ describe('Menu', () => {
     expect(itemLabels(wrapper)).not.toContain('Signup');
   });
 
-  it.each([false, true])(
-    'shows the Dark Mode toggle at the end of the Account list (logged in: %s)',
-    async (loggedIn) => {
-      if (loggedIn) await store.dispatch('logIn', 'ionitron');
-      const wrapper = mount(Menu);
-      await flushPromises();
+  it.each([false, true])('shows the Appearance choices in their own list (logged in: %s)', async (loggedIn) => {
+    if (loggedIn) await store.dispatch('logIn', 'ionitron');
+    const wrapper = mount(Menu);
+    await flushPromises();
 
-      const account = wrapper.findAll('ion-list').find((list) => list.find('ion-list-header').text() === 'Account')!;
-      const items = account.findAll('ion-item');
-      expect(items.at(-1)!.find('ion-toggle').text()).toBe('Dark Mode');
-      expect(wrapper.findAll('ion-toggle')).toHaveLength(1);
-    },
-  );
+    const appearance = wrapper
+      .findAll('ion-list')
+      .find((list) => list.find('ion-list-header').text() === 'Appearance')!;
+    expect(appearance.findAll('ion-radio').map((button) => button.text())).toEqual(['System', 'Light', 'Dark']);
+    expect(wrapper.findAll('ion-radio-group')).toHaveLength(1);
+  });
 
   it('logs out and opens the schedule', async () => {
     await store.dispatch('logIn', 'ionitron');

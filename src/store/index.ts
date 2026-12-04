@@ -1,8 +1,8 @@
 import type { Store } from 'vuex';
 import { createStore, useStore as baseUseStore } from 'vuex';
 
-import type { DarkModeState } from './modules/darkMode';
-import darkMode from './modules/darkMode';
+import type { AppearanceState } from './modules/appearance';
+import appearance from './modules/appearance';
 import type { LocationState } from './modules/locations';
 import locations from './modules/locations';
 import type { SessionState } from './modules/sessions';
@@ -17,7 +17,7 @@ export interface StoreState {
   sessions: SessionState;
   speakers: SpeakerState;
   user: User;
-  darkMode: DarkModeState;
+  appearance: AppearanceState;
 }
 
 const store = createStore<StoreState>({
@@ -26,7 +26,7 @@ const store = createStore<StoreState>({
     sessions,
     speakers,
     user,
-    darkMode,
+    appearance,
   },
   strict: process.env.NODE_ENV !== 'production',
 });
