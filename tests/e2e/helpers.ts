@@ -21,8 +21,18 @@ export const sessionItem = (page: Page, name: string): Locator =>
     has: page.getByRole('heading', { name, exact: true }),
   });
 
-export const segmentButton = (page: Page, name: 'All' | 'Favorites'): Locator =>
-  visible(page.locator('ion-segment-button', { hasText: name }));
+/* Turns the filter's Favorites only toggle on or off and applies the filter. */
+export const showFavoritesOnly = async (page: Page, on: boolean): Promise<void> => {
+  await visible(page.getByRole('button', { name: 'Filter', exact: true })).click();
+  const modal = page.locator('ion-modal');
+  const toggle = modal.getByRole('switch', { name: 'Favorites only' });
+  if ((await toggle.isChecked()) !== on) {
+    await toggle.click();
+  }
+  await expect(toggle).toBeChecked({ checked: on });
+  await modal.getByRole('button', { name: 'Done' }).click();
+  await expect(modal).toBeHidden();
+};
 
 /* The visible pages inside the tabs (an outgoing page can still be visible mid-transition). */
 export const tabPage = (page: Page): Locator => visible(page.locator('ion-tabs ion-router-outlet > .ion-page'));

@@ -6,9 +6,9 @@ import {
   button,
   DATA_TIMEOUT,
   openSchedule,
-  segmentButton,
   sessionItem,
   sessionLink,
+  showFavoritesOnly,
   tabPage,
   visible,
   visibleTitle,
@@ -96,7 +96,7 @@ test.describe('Session detail', () => {
     await expect(button(sessionPage(page, 'Ionic Tooling'), 'Remove favorite')).toBeVisible();
     await goBackToSchedule(page);
 
-    await segmentButton(page, 'Favorites').click();
+    await showFavoritesOnly(page, true);
 
     await expect(visible(page.locator('ion-item-sliding')).getByRole('heading')).toHaveText(['Ionic Tooling']);
   });
@@ -105,7 +105,7 @@ test.describe('Session detail', () => {
     await openSession(page, 'Ionic Tooling');
     await button(sessionPage(page, 'Ionic Tooling'), 'Add favorite').click();
     await goBackToSchedule(page);
-    await segmentButton(page, 'Favorites').click();
+    await showFavoritesOnly(page, true);
     await expect(sessionItem(page, 'Ionic Tooling')).toBeVisible();
 
     await openSession(page, 'Ionic Tooling');

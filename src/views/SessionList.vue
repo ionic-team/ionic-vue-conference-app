@@ -6,12 +6,7 @@
           <ion-menu-button></ion-menu-button>
         </ion-buttons>
 
-        <ion-segment v-if="isIos" :value="segment" @ionChange="updateSegment">
-          <ion-segment-button value="all">All</ion-segment-button>
-          <ion-segment-button value="favorites">Favorites</ion-segment-button>
-        </ion-segment>
-
-        <ion-title v-if="!isIos && !showSearchbar">Schedule</ion-title>
+        <ion-title v-if="!showSearchbar">Schedule</ion-title>
 
         <ion-searchbar
           v-if="showSearchbar"
@@ -34,13 +29,6 @@
           </ion-button>
         </ion-buttons>
       </ion-toolbar>
-
-      <ion-toolbar v-if="!isIos">
-        <ion-segment :value="segment" @ionChange="updateSegment">
-          <ion-segment-button value="all">All</ion-segment-button>
-          <ion-segment-button value="favorites">Favorites</ion-segment-button>
-        </ion-segment>
-      </ion-toolbar>
     </ion-header>
 
     <ion-content :fullscreen="true">
@@ -52,6 +40,31 @@
           <ion-searchbar v-model="queryText" @ionInput="updateSearchTerm" placeholder="Search"></ion-searchbar>
         </ion-toolbar>
       </ion-header>
+
+      <button v-if="isIos && filterSummary" class="filtered-by" aria-haspopup="dialog" @click="presentFilter">
+        Filtered by: <span class="filtered-by-value">{{ filterSummary }}</span>
+      </button>
+      <div v-if="!isIos" class="filter-chips">
+        <button
+          :class="['filter-chip', 'ion-activatable', { 'filter-chip-selected': favoritesOnly }]"
+          :aria-pressed="favoritesOnly"
+          @click="favoritesOnly = !favoritesOnly"
+        >
+          <ion-icon v-if="favoritesOnly" :icon="checkmark" aria-hidden="true"></ion-icon>
+          Favorites
+          <ion-ripple-effect></ion-ripple-effect>
+        </button>
+        <button
+          :class="['filter-chip', 'ion-activatable', { 'filter-chip-selected': tracksFiltered }]"
+          aria-haspopup="dialog"
+          @click="presentFilter"
+        >
+          <ion-icon v-if="tracksFiltered" :icon="checkmark" aria-hidden="true"></ion-icon>
+          {{ tracksFiltered ? trackSummary : 'Tracks' }}
+          <ion-icon :icon="caretDown" aria-hidden="true"></ion-icon>
+          <ion-ripple-effect></ion-ripple-effect>
+        </button>
+      </div>
 
       <ion-list v-show="allGroupedComputed?.length > 0">
         <ion-item-group v-for="group in allGroupedComputed" :key="group.id" :hidden="group.hide">
@@ -74,17 +87,25 @@
                   {{ session.location }}
                 </p>
               </ion-label>
+              <ion-icon
+                v-if="favoriteSessions.includes(session.id)"
+                slot="end"
+                class="favorite-indicator"
+                :icon="star"
+                color="warning"
+                aria-label="Favorite"
+              ></ion-icon>
             </ion-item>
             <ion-item-options>
-              <ion-item-option v-if="segment === 'all'" color="favorite" @click="addFavorite($event, session)">
-                Favorite
-              </ion-item-option>
               <ion-item-option
-                v-if="segment === 'favorites'"
+                v-if="favoritesOnly"
                 color="danger"
                 @click="removeFavorite($event, session, 'Remove Favorite')"
               >
                 Remove
+              </ion-item-option>
+              <ion-item-option v-else color="favorite" @click="addFavorite($event, session)">
+                Favorite
               </ion-item-option>
             </ion-item-options>
           </ion-item-sliding>
@@ -130,6 +151,60 @@ ion-fab-button {
  */
 .ios ion-fab-button {
   --background-activated: var(--ion-color-step-250, #d9d9d9);
+}
+
+.filtered-by {
+  display: block;
+  width: 100%;
+  padding: 4px 16px 8px;
+  border: 0;
+  background: none;
+  color: var(--ion-color-step-600, #666666);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.filtered-by-value {
+  color: var(--ion-color-primary);
+}
+
+.filter-chips {
+  display: flex;
+  gap: 8px;
+  padding: 16px 16px 8px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.12);
+  color: rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.87);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.filter-chip ion-icon {
+  font-size: 18px;
+}
+
+.filter-chip-selected {
+  padding-inline-start: 8px;
+  background: rgba(var(--ion-color-primary-rgb), 0.12);
+  color: var(--ion-color-primary);
+}
+
+.favorite-indicator {
+  font-size: 16px;
 }
 
 ion-item-sliding[data-track='ionic'] ion-label {
@@ -191,9 +266,8 @@ import {
   IonTitle,
   IonToolbar,
   IonButtons,
+  IonRippleEffect,
   IonMenuButton,
-  IonSegment,
-  IonSegmentButton,
   IonButton,
   IonIcon,
   IonSearchbar,
@@ -215,13 +289,24 @@ import {
   loadingController,
   menuController,
 } from '@ionic/vue';
-import { shareSocial, logoVimeo, logoInstagram, logoTwitter, logoFacebook, options, search } from 'ionicons/icons';
+import {
+  caretDown,
+  checkmark,
+  shareSocial,
+  logoVimeo,
+  logoInstagram,
+  logoTwitter,
+  logoFacebook,
+  options,
+  search,
+  star,
+} from 'ionicons/icons';
 import { ref, onMounted, watch, computed } from 'vue';
 import { useStore } from 'vuex';
 
 import SessionListFilter from './SessionListFilter.vue';
 
-import type { Session } from '@/store/modules/sessions';
+import type { ScheduleFilter, Session } from '@/store/modules/sessions';
 
 type GroupedSession = {
   id: string;
@@ -235,9 +320,25 @@ const isIos = computed(() => {
   return getMode() === 'ios';
 });
 
-const segment = ref('all');
-const queryText = ref('');
 const store = useStore();
+const favoritesOnly = ref(false);
+const favoriteSessions = computed<number[]>(() => store.state.sessions.favoriteSessions);
+const allTrackNames = computed<string[]>(() =>
+  store.getters.allTracksFilter.map((track: { name: string }) => track.name),
+);
+const shownTrackNames = computed(() =>
+  allTrackNames.value.filter((name) => store.state.sessions.trackFilters.includes(name)),
+);
+const tracksFiltered = computed(() => shownTrackNames.value.length < allTrackNames.value.length);
+const trackSummary = computed(() =>
+  shownTrackNames.value.length === 1
+    ? shownTrackNames.value[0]
+    : `${shownTrackNames.value.length} of ${allTrackNames.value.length} Tracks`,
+);
+const filterSummary = computed(() =>
+  [favoritesOnly.value && 'Favorites', tracksFiltered.value && trackSummary.value].filter(Boolean).join(', '),
+);
+const queryText = ref('');
 const allGroupedRef = ref<GroupedSession[]>([]);
 const allGroupedComputed = computed(() => {
   return allGroupedRef.value;
@@ -274,11 +375,10 @@ const groupedByStartTime = (sessions: Session[]): GroupedSession[] => {
 };
 
 const allGrouped = computed(() => {
-  if (segment.value === 'all') {
-    return groupedByStartTime(store.getters.allFiltered);
-  } else {
+  if (favoritesOnly.value) {
     return groupedByStartTime(store.getters.favoritesFiltered);
   }
+  return groupedByStartTime(store.getters.allFiltered);
 });
 
 watch(allGrouped, (newValue) => {
@@ -342,20 +442,18 @@ const presentFilter = async () => {
     componentProps: {
       excludedTracks: store.state.sessions.trackFilters,
       allTracks: store.getters.allTracksFilter,
+      favoritesOnly: favoritesOnly.value,
     },
   });
 
-  modal.onDidDismiss().then(({ data }) => {
+  modal.onDidDismiss<ScheduleFilter>().then(({ data }) => {
     if (data) {
-      store.dispatch('updateTrackFilters', data);
+      store.dispatch('updateTrackFilters', data.trackFilters);
+      favoritesOnly.value = data.favoritesOnly;
     }
   });
 
   await modal.present();
-};
-
-const updateSegment = (e: any) => {
-  segment.value = e.detail.value;
 };
 
 const updateSearchTerm = (e: any) => {
@@ -391,11 +489,5 @@ onMounted(() => {
   if (page.value) {
     presentingElement.value = page.value.$el;
   }
-  watch(
-    () => store.getters.allFiltered,
-    (newAllFiltered) => {
-      allGroupedRef.value = groupedByStartTime(newAllFiltered);
-    },
-  );
 });
 </script>
