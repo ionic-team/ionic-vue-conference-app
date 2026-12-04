@@ -44,20 +44,40 @@ vi.mock('@ionic/vue', async () => ({
           slots.default?.(),
         ]),
   }),
+  IonToggle: defineComponent({
+    props: { modelValue: Boolean },
+    emits: ['update:modelValue'],
+    setup:
+      (props, { emit, slots }) =>
+      () =>
+        h('label', { class: 'toggle' }, [
+          h('input', {
+            type: 'checkbox',
+            role: 'switch',
+            checked: props.modelValue,
+            onChange: (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).checked),
+          }),
+          slots.default?.(),
+        ]),
+  }),
   modalController: { dismiss },
 }));
 
 const allTracks = [{ name: 'Food' }, { name: 'Ionic' }, { name: 'Vue' }];
 
-const mountFilter = async () => {
-  const wrapper = mount(SessionListFilter, { props: { allTracks } });
+const mountFilter = async (favoritesOnly = false) => {
+  const wrapper = mount(SessionListFilter, { props: { allTracks, favoritesOnly } });
   await flushPromises();
   return wrapper;
 };
 
+const trackLabels = (wrapper: Awaited<ReturnType<typeof mountFilter>>) => wrapper.findAll('label:not(.toggle)');
+
+const favoritesOnlySwitch = (wrapper: Awaited<ReturnType<typeof mountFilter>>) =>
+  wrapper.find<HTMLInputElement>('label.toggle input');
+
 const checkedTracks = (wrapper: Awaited<ReturnType<typeof mountFilter>>) =>
-  wrapper
-    .findAll('label')
+  trackLabels(wrapper)
     .filter((label) => (label.find('input').element as HTMLInputElement).checked)
     .map((label) => label.text());
 
@@ -80,7 +100,7 @@ describe('SessionListFilter', () => {
   it('lists every track and checks the included ones', async () => {
     const wrapper = await mountFilter();
 
-    expect(wrapper.findAll('label').map((label) => label.text())).toEqual(['Food', 'Ionic', 'Vue']);
+    expect(trackLabels(wrapper).map((label) => label.text())).toEqual(['Food', 'Ionic', 'Vue']);
     expect(checkedTracks(wrapper)).toEqual(['Food', 'Vue']);
   });
 
@@ -96,11 +116,11 @@ describe('SessionListFilter', () => {
   it('dismisses with the checked tracks when Done is tapped', async () => {
     const wrapper = await mountFilter();
 
-    await wrapper.findAll('input')[0].setValue(false);
-    await wrapper.findAll('input')[1].setValue(true);
+    await trackLabels(wrapper)[0].find('input').setValue(false);
+    await trackLabels(wrapper)[1].find('input').setValue(true);
     await clickButton(wrapper, 'Done');
 
-    expect(dismiss).toHaveBeenCalledWith(['Ionic', 'Vue']);
+    expect(dismiss).toHaveBeenCalledWith({ trackFilters: ['Ionic', 'Vue'], favoritesOnly: false });
   });
 
   it('deselects and selects every track', async () => {
@@ -113,14 +133,30 @@ describe('SessionListFilter', () => {
     expect(checkedTracks(wrapper)).toEqual(['Food', 'Ionic', 'Vue']);
 
     await clickButton(wrapper, 'Done');
-    expect(dismiss).toHaveBeenCalledWith(['Food', 'Ionic', 'Vue']);
+    expect(dismiss).toHaveBeenCalledWith({ trackFilters: ['Food', 'Ionic', 'Vue'], favoritesOnly: false });
   });
 
-  it('deselects every track with Reset on Material Design', async () => {
+  it('shows the Favorites only setting it was opened with', async () => {
+    const wrapper = await mountFilter(true);
+
+    expect(favoritesOnlySwitch(wrapper).element.checked).toBe(true);
+  });
+
+  it('dismisses with Favorites only when the toggle is turned on', async () => {
     const wrapper = await mountFilter();
+
+    await favoritesOnlySwitch(wrapper).setValue(true);
+    await clickButton(wrapper, 'Done');
+
+    expect(dismiss).toHaveBeenCalledWith({ trackFilters: ['Food', 'Vue'], favoritesOnly: true });
+  });
+
+  it('deselects every track and turns off Favorites only with Reset on Material Design', async () => {
+    const wrapper = await mountFilter(true);
 
     await clickButton(wrapper, 'Reset');
 
     expect(checkedTracks(wrapper)).toEqual([]);
+    expect(favoritesOnlySwitch(wrapper).element.checked).toBe(false);
   });
 });
