@@ -4,7 +4,7 @@
       <ion-toolbar>
         <ion-buttons slot="start">
           <ion-button v-if="isIos" @click="dismiss">Cancel</ion-button>
-          <ion-button v-else @click="selectAll(false)">Reset</ion-button>
+          <ion-button v-else @click="reset">Reset</ion-button>
         </ion-buttons>
 
         <ion-title>Filter Sessions</ion-title>
@@ -16,6 +16,14 @@
     </ion-header>
 
     <ion-content>
+      <ion-list :lines="isIos ? 'inset' : 'full'">
+        <ion-item>
+          <ion-icon v-if="isIos" slot="start" :icon="star" color="medium"></ion-icon>
+
+          <ion-toggle v-model="showFavoritesOnly">Favorites only</ion-toggle>
+        </ion-item>
+      </ion-list>
+
       <ion-list :lines="isIos ? 'inset' : 'full'">
         <ion-list-header>Tracks</ion-list-header>
 
@@ -68,10 +76,6 @@
 .ios ion-list-header {
   margin-top: 10px;
 }
-
-.ios ion-checkbox {
-  color: var(--ion-color-primary);
-}
 </style>
 
 <script lang="ts" setup>
@@ -90,6 +94,7 @@ import {
   IonListHeader,
   IonCheckbox,
   IonFooter,
+  IonToggle,
   modalController,
 } from '@ionic/vue';
 import {
@@ -103,10 +108,12 @@ import {
   restaurant,
   documents,
   compass,
+  star,
 } from 'ionicons/icons';
 import { ref, onMounted } from 'vue';
 
 import store from '@/store';
+import type { ScheduleFilter } from '@/store/modules/sessions';
 
 const isIos = getMode() === 'ios';
 
@@ -132,7 +139,13 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  favoritesOnly: {
+    type: Boolean,
+    default: false,
+  },
 });
+
+const showFavoritesOnly = ref(props.favoritesOnly);
 
 const tracks = ref<{ name: string; icon: string; isChecked: boolean }[]>([]);
 const isFirstLoad = store.state.sessions.isFirstLoad;
@@ -153,9 +166,15 @@ onMounted(() => {
 const dismiss = () => modalController.dismiss();
 
 const applyFilters = () => {
-  const newSelectedTrackNames = tracks.value.filter((t) => t.isChecked).map((t) => t.name);
+  const trackFilters = tracks.value.filter((t) => t.isChecked).map((t) => t.name);
+  const filter: ScheduleFilter = { trackFilters, favoritesOnly: showFavoritesOnly.value };
 
-  modalController.dismiss(newSelectedTrackNames);
+  modalController.dismiss(filter);
+};
+
+const reset = () => {
+  showFavoritesOnly.value = false;
+  selectAll(false);
 };
 
 const selectAll = (check: boolean) => {

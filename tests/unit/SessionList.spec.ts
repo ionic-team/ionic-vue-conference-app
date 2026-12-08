@@ -8,7 +8,13 @@ import { createTestStore } from './store/createTestStore';
 import type { StoreState } from '@/store';
 import SessionList from '@/views/SessionList.vue';
 
-const { alertCreate } = vi.hoisted(() => ({ alertCreate: vi.fn() }));
+const { alertCreate, modalCreate, mode } = vi.hoisted(() => ({
+  alertCreate: vi.fn(),
+  modalCreate: vi.fn(),
+  mode: { current: 'md' },
+}));
+
+vi.mock('@ionic/core/components', () => ({ getMode: () => mode.current }));
 
 // Render each Ionic component as its own tag so the test can find groups, items and dividers.
 vi.mock('@ionic/vue', async () => ({
@@ -18,9 +24,8 @@ vi.mock('@ionic/vue', async () => ({
     'IonTitle',
     'IonToolbar',
     'IonButtons',
+    'IonRippleEffect',
     'IonMenuButton',
-    'IonSegment',
-    'IonSegmentButton',
     'IonButton',
     'IonIcon',
     'IonSearchbar',
@@ -39,7 +44,7 @@ vi.mock('@ionic/vue', async () => ({
     'IonFabList',
   ),
   alertController: { create: alertCreate },
-  modalController: { create: vi.fn() },
+  modalController: { create: modalCreate },
   loadingController: { create: vi.fn() },
   menuController: { enable: vi.fn() },
 }));
@@ -77,6 +82,7 @@ beforeEach(() => {
   stubFetch();
   store = createTestStore();
   alertCreate.mockResolvedValue({ present: vi.fn() });
+  mode.current = 'md';
 });
 
 afterEach(() => {
@@ -122,11 +128,168 @@ describe('SessionList', () => {
     expect(wrapper.find('ion-list-header').isVisible()).toBe(true);
   });
 
-  it('shows only favorites in the Favorites segment', async () => {
+  // Opens the filter and closes it with Done, passing back the given Favorites only setting.
+  const applyFilter = async (wrapper: Awaited<ReturnType<typeof mountSessionList>>, favoritesOnly: boolean) => {
+    modalCreate.mockResolvedValue({
+      present: vi.fn(),
+      onDidDismiss: () => Promise.resolve({ data: { trackFilters: store.state.sessions.trackFilters, favoritesOnly } }),
+    });
+    await wrapper
+      .findAll('ion-button')
+      .find((button) => button.attributes('aria-label') === 'Filter')!
+      .trigger('click');
+    await flushPromises();
+  };
+
+  it('marks the favorite sessions with a star', async () => {
+    const wrapper = await mountSessionList();
+
+    await store.dispatch('addFavorite', 3);
+    await flushPromises();
+
+    const starred = wrapper
+      .findAll('ion-item-sliding')
+      .filter((item) => item.find('ion-icon[aria-label="Favorite"]').exists())
+      .map((item) => item.find('h3').text());
+    expect(starred).toEqual(['Ionic Tooling']);
+  });
+
+  const chips = (wrapper: Awaited<ReturnType<typeof mountSessionList>>) => wrapper.findAll('.filter-chip');
+  const chipText = (wrapper: Awaited<ReturnType<typeof mountSessionList>>) => chips(wrapper).map((chip) => chip.text());
+
+  // Shows only the given tracks.
+  const showTracks = async (names: string[]) => {
+    await store.dispatch('fetchTracks');
+    await store.dispatch('updateTrackFilters', names);
+    await flushPromises();
+  };
+
+  it('shows unselected Favorites and Tracks chips when nothing is filtered', async () => {
+    const wrapper = await mountSessionList();
+
+    expect(chipText(wrapper)).toEqual(['Favorites', 'Tracks']);
+    expect(chips(wrapper).map((chip) => chip.classes('filter-chip-selected'))).toEqual([false, false]);
+    expect(chips(wrapper)[0].attributes('aria-pressed')).toBe('false');
+    expect(wrapper.find('.filtered-by').exists()).toBe(false);
+  });
+
+  it('selects the chips and counts the shown tracks when filtered', async () => {
+    const wrapper = await mountSessionList();
+    await showTracks(['Ionic', 'Food']);
+    await applyFilter(wrapper, true);
+
+    expect(chipText(wrapper)).toEqual(['Favorites', `2 of ${store.getters.allTracksFilter.length} Tracks`]);
+    expect(chips(wrapper).map((chip) => chip.classes('filter-chip-selected'))).toEqual([true, true]);
+    expect(chips(wrapper)[0].attributes('aria-pressed')).toBe('true');
+  });
+
+  it('names the track when only one track is shown', async () => {
+    const wrapper = await mountSessionList();
+    await showTracks(['Food']);
+
+    expect(chipText(wrapper)[1]).toBe('Food');
+  });
+
+  it('turns Favorites only on and off from the Favorites chip', async () => {
+    const wrapper = await mountSessionList();
+    await store.dispatch('addFavorite', 3);
+    await flushPromises();
+
+    await chips(wrapper)[0].trigger('click');
+    await flushPromises();
+    expect(chips(wrapper)[0].attributes('aria-pressed')).toBe('true');
+    expect(groups(wrapper)).toEqual([{ time: '9:15 am', sessions: ['Ionic Tooling'] }]);
+
+    await chips(wrapper)[0].trigger('click');
+    await flushPromises();
+    expect(chips(wrapper)[0].attributes('aria-pressed')).toBe('false');
+    expect(groups(wrapper)).toHaveLength(3);
+  });
+
+  it('opens the filter from the Tracks chip', async () => {
+    const wrapper = await mountSessionList();
+    modalCreate.mockResolvedValue({ present: vi.fn(), onDidDismiss: () => Promise.resolve({}) });
+
+    expect(chips(wrapper)[1].attributes('aria-haspopup')).toBe('dialog');
+    await chips(wrapper)[1].trigger('click');
+    await flushPromises();
+
+    expect(modalCreate).toHaveBeenCalled();
+  });
+
+  describe('on iOS', () => {
+    beforeEach(() => {
+      mode.current = 'ios';
+    });
+
+    it('shows no Filtered by line or chips when nothing is filtered', async () => {
+      const wrapper = await mountSessionList();
+
+      expect(wrapper.find('.filtered-by').exists()).toBe(false);
+      expect(chips(wrapper)).toEqual([]);
+    });
+
+    it('lists the active filters in the Filtered by line', async () => {
+      const wrapper = await mountSessionList();
+      await showTracks(['Ionic', 'Food']);
+      await applyFilter(wrapper, true);
+
+      expect(wrapper.find('.filtered-by').text()).toBe(
+        `Filtered by: Favorites, 2 of ${store.getters.allTracksFilter.length} Tracks`,
+      );
+    });
+
+    it('lists only the track filter when favorites are not filtered', async () => {
+      const wrapper = await mountSessionList();
+      await showTracks(['Food']);
+
+      expect(wrapper.find('.filtered-by').text()).toBe('Filtered by: Food');
+    });
+
+    it('opens the filter from the Filtered by line', async () => {
+      const wrapper = await mountSessionList();
+      await showTracks(['Food']);
+      modalCreate.mockResolvedValue({ present: vi.fn(), onDidDismiss: () => Promise.resolve({}) });
+
+      expect(wrapper.find('.filtered-by').attributes('aria-haspopup')).toBe('dialog');
+      await wrapper.find('.filtered-by').trigger('click');
+      await flushPromises();
+
+      expect(modalCreate).toHaveBeenCalled();
+    });
+  });
+
+  it('opens the filter with the Favorites only setting', async () => {
+    const wrapper = await mountSessionList();
+
+    await applyFilter(wrapper, true);
+    await applyFilter(wrapper, true);
+
+    expect(modalCreate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ componentProps: expect.objectContaining({ favoritesOnly: true }) }),
+    );
+  });
+
+  it('shows only favorites when the filter turns on Favorites only', async () => {
     const wrapper = await mountSessionList();
     await store.dispatch('addFavorite', 3);
 
-    await wrapper.find('ion-segment').trigger('ion-change', { detail: { value: 'favorites' } });
+    await applyFilter(wrapper, true);
+
+    expect(groups(wrapper)).toEqual([{ time: '9:15 am', sessions: ['Ionic Tooling'] }]);
+    expect(favoriteOption(wrapper, 'Ionic Tooling').text()).toBe('Remove');
+
+    await applyFilter(wrapper, false);
+
+    expect(groups(wrapper)).toHaveLength(3);
+  });
+
+  it('keeps showing only favorites when the search changes', async () => {
+    const wrapper = await mountSessionList();
+    await store.dispatch('addFavorite', 3);
+    await applyFilter(wrapper, true);
+
+    await store.dispatch('setSearchText', 'ionic');
     await flushPromises();
 
     expect(groups(wrapper)).toEqual([{ time: '9:15 am', sessions: ['Ionic Tooling'] }]);
