@@ -259,7 +259,6 @@ ion-item-sliding[data-track='navigation'] ion-label {
 </style>
 
 <script setup lang="ts">
-import { getMode } from '@ionic/core/components';
 import {
   IonPage,
   IonHeader,
@@ -288,6 +287,7 @@ import {
   modalController,
   loadingController,
   menuController,
+  getMode,
 } from '@ionic/vue';
 import {
   caretDown,
