@@ -184,7 +184,6 @@ ion-item-sliding[data-track='navigation'] ion-label {
 </style>
 
 <script setup lang="ts">
-import { getMode } from '@ionic/core/components';
 import {
   IonPage,
   IonHeader,
@@ -214,6 +213,7 @@ import {
   modalController,
   loadingController,
   menuController,
+  getMode,
 } from '@ionic/vue';
 import { shareSocial, logoVimeo, logoInstagram, logoTwitter, logoFacebook, options, search } from 'ionicons/icons';
 import { ref, onMounted, watch, computed } from 'vue';
