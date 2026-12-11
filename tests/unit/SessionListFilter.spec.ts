@@ -15,6 +15,8 @@ const { dismiss, store } = vi.hoisted(() => ({
 vi.mock('@/store', () => ({ default: store }));
 
 vi.mock('@ionic/vue', async () => ({
+  // The tests run in Material Design mode.
+  getMode: () => 'md',
   ...(await import('./ionicStubs')).ionTags(
     'IonPage',
     'IonHeader',

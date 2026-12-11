@@ -12,6 +12,8 @@ const { alertCreate } = vi.hoisted(() => ({ alertCreate: vi.fn() }));
 
 // Render each Ionic component as its own tag so the test can find groups, items and dividers.
 vi.mock('@ionic/vue', async () => ({
+  // The tests run in Material Design mode.
+  getMode: () => 'md',
   ...(await import('./ionicStubs')).ionTags(
     'IonPage',
     'IonHeader',
