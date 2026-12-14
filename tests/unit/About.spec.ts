@@ -14,7 +14,7 @@ vi.mock('@ionic/vue', async () => {
   const { ionTags } = await import('./ionicStubs');
   return {
     ...ionTags('IonContent', 'IonHeader', 'IonToolbar', 'IonPage', 'IonButtons', 'IonMenuButton', 'IonButton'),
-    ...ionTags('IonIcon', 'IonList', 'IonLabel', 'IonItem', 'IonText', 'IonSelect', 'IonSelectOption', 'IonPopover'),
+    ...ionTags('IonIcon', 'IonList', 'IonLabel', 'IonItem', 'IonText', 'IonPopover'),
     ...ionTags('IonDatetime'),
     popoverController: { getTop: vi.fn() },
   };
@@ -65,6 +65,15 @@ describe('About', () => {
     expect(calendar.attributes('readonly')).toBeDefined();
     expect(calendar.attributes('max')).toBeUndefined();
     expect(calendar.attributes('value')).toBe('2047-05-15,2047-05-16,2047-05-17');
+  });
+
+  it('shows the location and links it to the map', async () => {
+    const { wrapper } = await mountAbout(days);
+    const location = wrapper.findAll('ion-item').find((item) => item.text().startsWith('Location'))!;
+
+    expect(location.find('ion-text').text()).toBe('Madison, WI');
+    expect(location.attributes('router-link')).toBe('/tabs/map');
+    expect(wrapper.find('ion-select').exists()).toBe(false);
   });
 
   it('names the Wifi network after the year of the first day', async () => {
