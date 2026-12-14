@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDate, formatDayLong, formatDayShort, formatTime } from '@/util/scheduleTime';
+import { formatDate, formatDayLong, formatDayRange, formatDayShort, formatTime } from '@/util/scheduleTime';
 
 describe('formatTime', () => {
   it('formats a time as a lowercase clock time with a regular space', () => {
@@ -21,6 +21,24 @@ describe('formatDayShort', () => {
     expect(formatDayShort('2047-05-15')).toBe('Wed 15');
     expect(formatDayShort('2047-05-16')).toBe('Thu 16');
     expect(formatDayShort('2047-05-17')).toBe('Fri 17');
+  });
+});
+
+describe('formatDayRange', () => {
+  it('formats days in one month as a single range', () => {
+    expect(formatDayRange('2047-05-15', '2047-05-17')).toBe('May 15–17, 2047');
+  });
+
+  it('formats a single day without a range', () => {
+    expect(formatDayRange('2047-05-15', '2047-05-15')).toBe('May 15, 2047');
+  });
+
+  it('names both months when the days cross into the next month', () => {
+    expect(formatDayRange('2047-05-30', '2047-06-01')).toBe('May 30 – June 1, 2047');
+  });
+
+  it('names both years when the days cross into the next year', () => {
+    expect(formatDayRange('2047-12-31', '2048-01-02')).toBe('December 31, 2047 – January 2, 2048');
   });
 });
 

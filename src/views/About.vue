@@ -26,12 +26,11 @@
         <h3 class="ion-padding-top ion-padding-start">About</h3>
 
         <p class="ion-padding-start ion-padding-end">
-          The Ionic Conference is a three-day event starting on
-          {{ dateFormat(conferenceDate, 'MMM dd, yyyy') }}, featuring talks from the Ionic team. The conference focuses
-          on building applications with Ionic Framework, including topics such as app migration to the latest version,
-          Vue best practices, Webpack, Sass, and other technologies commonly used in the Ionic ecosystem. Tickets are
-          completely sold out, and we're expecting over 1,000 developers — making this the largest Ionic conference to
-          date!
+          The Ionic Conference is a three-day event taking place {{ conferenceDates }}, featuring talks from the Ionic
+          team. The conference focuses on building applications with Ionic Framework, including topics such as app
+          migration to the latest version, Vue best practices, Webpack, Sass, and other technologies commonly used in
+          the Ionic ecosystem. Tickets are completely sold out, and we're expecting over 1,000 developers — making this
+          the largest Ionic conference to date!
         </p>
 
         <h3 class="ion-padding-top ion-padding-start">Details</h3>
@@ -46,8 +45,8 @@
             </ion-select>
           </ion-item>
           <ion-item :button="true" id="open-date-input">
-            <ion-label>Date</ion-label>
-            <ion-text slot="end">{{ dateFormat(conferenceDate, 'MMM dd, yyyy') }}</ion-text>
+            <ion-label>Dates</ion-label>
+            <ion-text slot="end">{{ conferenceDates }}</ion-text>
             <ion-popover
               id="date-input-popover"
               trigger="open-date-input"
@@ -55,7 +54,13 @@
               side="top"
               alignment="end"
             >
-              <ion-datetime max="2056" v-model="conferenceDate" presentation="date"></ion-datetime>
+              <!-- Shows the conference days in a calendar; they come from the schedule, so they cannot be changed here. -->
+              <ion-datetime
+                presentation="date"
+                :multiple="true"
+                :readonly="true"
+                :value="conferenceDays"
+              ></ion-datetime>
             </ion-popover>
           </ion-item>
         </ion-list>
@@ -65,7 +70,7 @@
         <ion-list lines="none">
           <ion-item>
             <ion-label>Wifi network</ion-label>
-            <ion-label class="ion-text-end"> ica{{ dateFormat(conferenceDate, 'yyyy') }} </ion-label>
+            <ion-label class="ion-text-end"> ica{{ conferenceYear }} </ion-label>
           </ion-item>
           <ion-item>
             <ion-label>Password</ion-label>
@@ -208,28 +213,23 @@ import {
   popoverController,
 } from '@ionic/vue';
 import { ellipsisHorizontal, ellipsisVertical } from 'ionicons/icons';
-import { ref, computed, watch } from 'vue';
+import { ref, computed } from 'vue';
 import { useStore } from 'vuex';
 
-import { dateFormat } from '@/filters/dateFormat';
 import router from '@/router';
+import { formatDayRange } from '@/util/scheduleTime';
 
 const store = useStore();
 const location = ref('madison');
-const scheduleDate = computed(() => {
-  const date = store.state.sessions.schedule?.[0]?.date;
-  // If we have a date from the store, parse it and create a UTC date
-  if (date) {
-    const [year, month, day] = date.split('-').map(Number);
-    return new Date(Date.UTC(year, month - 1, day)).toISOString().split('T')[0];
-  }
-  return '2047-05-15';
+// The conference days (YYYY-MM-DD), from the schedule.
+const conferenceDays = computed<string[]>(() =>
+  (store.state.sessions.schedule ?? []).map((day: { date: string }) => day.date),
+);
+const conferenceDates = computed(() => {
+  const days = conferenceDays.value;
+  return days.length ? formatDayRange(days[0], days[days.length - 1]) : '';
 });
-// The date picker changes the shown date, so keep it in a ref that follows the schedule's date when that loads.
-const conferenceDate = ref(scheduleDate.value);
-watch(scheduleDate, (date) => {
-  conferenceDate.value = date;
-});
+const conferenceYear = computed(() => conferenceDays.value[0]?.slice(0, 4) ?? '');
 
 const selectOptions = {
   header: 'Select a Location',

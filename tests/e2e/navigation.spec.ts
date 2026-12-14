@@ -99,7 +99,8 @@ test.describe('Navigation', () => {
     await page.getByRole('tab', { name: 'About' }).click();
 
     const about = visible(page.locator('ion-content')).filter({ hasText: 'The Ionic Conference is a three-day event' });
-    await expect(about).toContainText('starting on May 15, 2047');
+    await expect(about).toContainText('a three-day event taking place May 15–17, 2047');
+    await expect(about.locator('ion-item').filter({ hasText: 'Dates' })).toContainText('May 15–17, 2047');
     await expect(about.getByRole('button', { name: 'Location, Madison, WI' })).toBeVisible();
     await expect(about).toContainText('ica2047');
   });
@@ -123,17 +124,22 @@ test.describe('Navigation', () => {
     await expect(image('madison')).toHaveCSS('opacity', '0');
   });
 
-  test('the About page shows the date chosen in the date picker', async ({ page }) => {
+  test('the Dates calendar shows the conference days and cannot change them', async ({ page }) => {
     await page.getByRole('tab', { name: 'About' }).click();
     const about = visible(page.locator('ion-content')).filter({ hasText: 'The Ionic Conference is a three-day event' });
-    await expect(about).toContainText('starting on May 15, 2047');
 
-    await about.getByRole('button', { name: /^Date/ }).click();
-    const picker = visible(page.locator('ion-popover ion-datetime'));
-    await picker.getByRole('button', { name: 'Monday, May 20' }).click();
+    await about.locator('ion-item').filter({ hasText: 'Dates' }).click();
+    const popover = page.locator('ion-popover').filter({ has: page.locator('ion-datetime') });
+    const calendar = popover.locator('ion-datetime');
+    await expect(calendar).toContainText('May 2047');
+    for (const name of ['Wednesday, May 15', 'Thursday, May 16', 'Friday, May 17']) {
+      await expect(calendar.getByRole('button', { name })).toHaveAttribute('aria-selected', 'true');
+    }
+    // The calendar is read-only, so the other days cannot be picked.
+    await expect(calendar.getByRole('button', { name: 'Monday, May 20' })).toBeDisabled();
 
-    await expect(about).toContainText('starting on May 20, 2047');
-    await expect(about.getByRole('button', { name: 'Date May 20, 2047' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(popover).toBeHidden();
   });
 
   test('the About page More options open the Ionic links in a new tab', async ({ page, context }) => {
