@@ -159,7 +159,7 @@ ion-fab-button {
   padding: 4px 16px 8px;
   border: 0;
   background: none;
-  color: var(--ion-color-step-600, #666666);
+  color: var(--ion-text-color-step-400, #666666);
   font-family: inherit;
   font-size: 13px;
   text-align: center;
