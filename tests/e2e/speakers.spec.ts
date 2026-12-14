@@ -29,6 +29,9 @@ test.describe('Speakers', () => {
     await expect(burt.getByRole('heading', { level: 3 })).toHaveText([
       'The Ionic Package',
       'Push Notifications in Ionic',
+      'Capacitor Plugins',
+      'Offline-First Apps',
+      'Performance Tips',
       'About Burt Bear',
     ]);
   });

@@ -26,7 +26,7 @@
         <h3 class="ion-padding-top ion-padding-start">About</h3>
 
         <p class="ion-padding-start ion-padding-end">
-          The Ionic Conference is a one-day event happening on
+          The Ionic Conference is a three-day event starting on
           {{ dateFormat(conferenceDate, 'MMM dd, yyyy') }}, featuring talks from the Ionic team. The conference focuses
           on building applications with Ionic Framework, including topics such as app migration to the latest version,
           Vue best practices, Webpack, Sass, and other technologies commonly used in the Ionic ecosystem. Tickets are
@@ -223,7 +223,7 @@ const scheduleDate = computed(() => {
     const [year, month, day] = date.split('-').map(Number);
     return new Date(Date.UTC(year, month - 1, day)).toISOString().split('T')[0];
   }
-  return '2047-05-17';
+  return '2047-05-15';
 });
 // The date picker changes the shown date, so keep it in a ref that follows the schedule's date when that loads.
 const conferenceDate = ref(scheduleDate.value);

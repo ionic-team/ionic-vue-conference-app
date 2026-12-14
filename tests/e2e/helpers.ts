@@ -21,6 +21,18 @@ export const sessionItem = (page: Page, name: string): Locator =>
     has: page.getByRole('heading', { name, exact: true }),
   });
 
+/* A day's tab in the schedule's day row, by its full name such as "Thursday, May 16". */
+export const dayTab = (page: Page, day: string): Locator => visible(page.getByRole('tab', { name: day, exact: true }));
+
+/* Shows the sessions of a day by picking it in the day row. */
+export const selectDay = async (page: Page, day: string): Promise<void> => {
+  // The tab inside the segment button ignores pointer events, so tap the segment button around it.
+  await visible(page.locator('ion-segment-button'))
+    .filter({ has: dayTab(page, day) })
+    .click();
+  await expect(dayTab(page, day)).toHaveAttribute('aria-selected', 'true');
+};
+
 /* Turns the filter's Favorites only toggle on or off and applies the filter. */
 export const showFavoritesOnly = async (page: Page, on: boolean): Promise<void> => {
   await visible(page.getByRole('button', { name: 'Filter', exact: true })).click();

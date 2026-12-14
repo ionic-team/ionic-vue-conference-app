@@ -64,8 +64,19 @@ describe('SessionDetail', () => {
 
     expect(wrapper.find('h1').text()).toBe('Getting Started with Ionic');
     expect(wrapper.find('.session-track-ionic').text()).toBe('Ionic');
+    expect(wrapper.find('ion-text').text()).toContain('Wednesday, May 15');
     expect(wrapper.find('ion-text').text()).toContain('9:30 am – 9:45 am');
     expect(wrapper.find('ion-text').text()).toContain('Hall 2');
+  });
+
+  it('finds a session on a later day and shows its day', async () => {
+    route.params.sessionId = '6';
+
+    const wrapper = await mountSessionDetail();
+
+    expect(wrapper.find('h1').text()).toBe('Keynote: The Future of Ionic');
+    expect(wrapper.find('ion-text').text()).toContain('Thursday, May 16');
+    expect(wrapper.find('ion-text').text()).toContain('9:00 am – 10:00 am');
   });
 
   it('shows the session whose id is in the route', async () => {

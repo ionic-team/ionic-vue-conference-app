@@ -6,6 +6,7 @@ import {
   button,
   DATA_TIMEOUT,
   openSchedule,
+  selectDay,
   sessionItem,
   sessionLink,
   showFavoritesOnly,
@@ -39,8 +40,19 @@ test.describe('Session detail', () => {
     await expect(page).toHaveURL(/\/tabs\/schedule\/session\/2$/);
     const content = sessionPage(page, 'Getting Started with Ionic').locator('ion-content');
     await expect(content.getByText('Ionic', { exact: true })).toBeVisible();
+    await expect(content).toContainText('Wednesday, May 15');
     await expect(content).toContainText('9:30 am – 9:45 am');
     await expect(content).toContainText('Hall 2');
+  });
+
+  test('shows the day of a session on a later day', async ({ page }) => {
+    await selectDay(page, 'Thursday, May 16');
+    await openSession(page, 'Keynote: The Future of Ionic');
+
+    await expect(page).toHaveURL(/\/tabs\/schedule\/session\/22$/);
+    const content = sessionPage(page, 'Keynote: The Future of Ionic').locator('ion-content');
+    await expect(content).toContainText('Thursday, May 16');
+    await expect(content).toContainText('9:00 am – 9:45 am');
   });
 
   test('the favorite and share buttons have accessible names', async ({ page }) => {
