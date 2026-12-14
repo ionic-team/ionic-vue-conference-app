@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import {
   backButton,
   button,
+  isIos,
   login,
   openMenu,
   openSchedule,
@@ -34,18 +35,45 @@ const backToSchedule = async (page: Page) => {
   await expect(visibleTitle(page)).toHaveText('Schedule');
 };
 
+// iOS lists the choices on the page; Material Design shows the current one under the row and picks in a dialog.
+const settingsRow = (page: Page, name: RegExp) => settingsPage(page).locator('ion-item').filter({ hasText: name });
+
+const chooseInDialog = async (page: Page, row: string, choice: string) => {
+  await settingsRow(page, new RegExp(`^\\s*${row}`)).click();
+  const alert = page.getByRole('alertdialog', { name: row });
+  await alert.getByRole('radio', { name: choice }).click();
+  await alert.getByRole('button', { name: 'OK' }).click();
+  await expect(alert).toHaveCount(0);
+};
+
+const systemLabel = async (page: Page) => ((await isIos(page)) ? 'System' : 'System default');
+
+const expectAppearance = async (page: Page, appearance: string) => {
+  if (await isIos(page)) {
+    await expect(settingsPage(page).getByRole('radio', { name: appearance })).toBeChecked();
+  } else {
+    await expect(settingsRow(page, /Theme/)).toContainText(appearance);
+  }
+};
+
 const pickAppearance = async (page: Page, appearance: string) => {
-  const radio = settingsPage(page).getByRole('radio', { name: appearance });
-  await radio.click();
-  await expect(radio).toBeChecked();
+  if (await isIos(page)) {
+    await settingsPage(page).getByRole('radio', { name: appearance }).click();
+  } else {
+    await chooseInDialog(page, 'Theme', appearance);
+  }
+  await expectAppearance(page, appearance);
 };
 
 const pickTimeFormat = async (page: Page, timeFormat: string) => {
-  await settingsPage(page).locator('ion-select').click();
-  const alert = page.getByRole('alertdialog', { name: 'Time Format' });
-  await alert.getByRole('radio', { name: timeFormat }).click();
-  await alert.getByRole('button', { name: 'OK' }).click();
-  await expect(alert).toHaveCount(0);
+  if (await isIos(page)) {
+    await settingsPage(page).locator('ion-select').click();
+    const popover = page.locator('ion-popover');
+    await popover.getByRole('radio', { name: timeFormat }).click();
+    await expect(popover).toHaveCount(0);
+  } else {
+    await chooseInDialog(page, 'Time format', timeFormat);
+  }
 };
 
 // The page of a session, by its name, scoped so an outgoing page mid-transition is not matched.
@@ -63,10 +91,20 @@ const addFavorite = async (page: Page, name: string) => {
   await expect(page).toHaveURL(/\/tabs\/schedule$/);
 };
 
-const clearFavoritesItem = (page: Page) =>
-  settingsPage(page).locator('ion-item').filter({ hasText: 'Clear Favorites' });
+const clearFavoritesItem = (page: Page) => settingsRow(page, /clear favorites/i);
 
-const conferenceTimeZone = (page: Page) => settingsPage(page).getByRole('switch', { name: 'Use conference time zone' });
+// iOS confirms in an action sheet and Material Design in a dialog.
+const clearFavoritesPrompt = async (page: Page) =>
+  (await isIos(page)) ? page.locator('ion-action-sheet') : page.getByRole('alertdialog', { name: 'Clear favorites?' });
+
+const confirmClearButton = async (page: Page) =>
+  (await clearFavoritesPrompt(page)).getByRole('button', {
+    name: (await isIos(page)) ? 'Clear Favorites' : 'Clear',
+    exact: true,
+  });
+
+const conferenceTimeZone = (page: Page) =>
+  settingsPage(page).getByRole('switch', { name: /use conference time zone/i });
 
 test.describe('Settings', () => {
   test.beforeEach(async ({ page }) => {
@@ -74,18 +112,18 @@ test.describe('Settings', () => {
   });
 
   test('the Settings page opens from the menu when logged out', async ({ page }) => {
-    const settings = await openSettings(page);
+    await openSettings(page);
 
-    await expect(settings.getByRole('radio', { name: 'System' })).toBeChecked();
+    await expectAppearance(page, await systemLabel(page));
     await expect(conferenceTimeZone(page)).toBeChecked();
   });
 
   test('the Settings page opens from the menu when logged in', async ({ page }) => {
     await login(page, 'ionitron');
 
-    const settings = await openSettings(page);
+    await openSettings(page);
 
-    await expect(settings.getByRole('radio', { name: 'System' })).toBeVisible();
+    await expectAppearance(page, await systemLabel(page));
   });
 
   test('the appearance choices switch the dark palette', async ({ page }) => {
@@ -104,15 +142,15 @@ test.describe('Settings', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     const html = page.locator('html');
     await expect(html).toHaveClass(/ion-palette-dark/);
-    const settings = await openSettings(page);
-    await expect(settings.getByRole('radio', { name: 'System' })).toBeChecked();
+    await openSettings(page);
+    await expectAppearance(page, await systemLabel(page));
 
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(html).not.toHaveClass(/ion-palette-dark/);
 
     await pickAppearance(page, 'Dark');
     await page.emulateMedia({ colorScheme: 'dark' });
-    await pickAppearance(page, 'System');
+    await pickAppearance(page, await systemLabel(page));
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(html).not.toHaveClass(/ion-palette-dark/);
   });
@@ -125,7 +163,7 @@ test.describe('Settings', () => {
     await page.reload();
 
     await expect(page.locator('html')).toHaveClass(/ion-palette-dark/);
-    await expect(settingsPage(page).getByRole('radio', { name: 'Dark' })).toBeChecked();
+    await expectAppearance(page, 'Dark');
   });
 });
 
@@ -199,7 +237,11 @@ test.describe('Time format', () => {
 
     await page.reload();
 
-    await expect(settingsPage(page).locator('ion-select')).toHaveJSProperty('value', '24h');
+    if (await isIos(page)) {
+      await expect(settingsPage(page).locator('ion-select')).toHaveJSProperty('value', '24h');
+    } else {
+      await expect(settingsRow(page, /Time format/)).toContainText('24-hour');
+    }
   });
 });
 
@@ -227,12 +269,14 @@ test.describe('Clear Favorites', () => {
   test('Clear Favorites removes every favorite after confirming', async ({ page }) => {
     await addFavorite(page, 'Getting Started with Ionic');
 
-    const settings = await openSettings(page);
-    await settings.getByText('Clear Favorites').click();
-    const alert = page.getByRole('alertdialog', { name: 'Clear Favorites' });
-    await expect(alert).toContainText('Remove your favorite session?');
-    await alert.getByRole('button', { name: 'Clear' }).click();
-    await expect(alert).toHaveCount(0);
+    await openSettings(page);
+    await clearFavoritesItem(page).click();
+    const prompt = await clearFavoritesPrompt(page);
+    await expect(prompt).toContainText(
+      (await isIos(page)) ? 'This removes your favorite session.' : 'Your favorite session will be removed.',
+    );
+    await (await confirmClearButton(page)).click();
+    await expect(prompt).toHaveCount(0);
     await expect(clearFavoritesItem(page)).toHaveClass(/item-disabled/);
 
     await backToSchedule(page);
@@ -243,11 +287,11 @@ test.describe('Clear Favorites', () => {
   test('cancelling Clear Favorites keeps the favorites', async ({ page }) => {
     await addFavorite(page, 'Getting Started with Ionic');
 
-    const settings = await openSettings(page);
-    await settings.getByText('Clear Favorites').click();
-    const alert = page.getByRole('alertdialog', { name: 'Clear Favorites' });
-    await alert.getByRole('button', { name: 'Cancel' }).click();
-    await expect(alert).toHaveCount(0);
+    await openSettings(page);
+    await clearFavoritesItem(page).click();
+    const prompt = await clearFavoritesPrompt(page);
+    await prompt.getByRole('button', { name: 'Cancel' }).click();
+    await expect(prompt).toHaveCount(0);
 
     await backToSchedule(page);
     await showFavoritesOnly(page, true);
@@ -261,7 +305,7 @@ test.describe('About section', () => {
     const settings = await openSettings(page);
 
     await expect(settings.locator('ion-item').filter({ hasText: 'Ionic Framework' })).toContainText(/\d+\.\d+\.\d+/);
-    await expect(settings.getByRole('link', { name: 'Source Code' })).toHaveAttribute(
+    await expect(settings.getByRole('link', { name: /^source code/i })).toHaveAttribute(
       'href',
       'https://github.com/ionic-team/ionic-vue-conference-app',
     );
