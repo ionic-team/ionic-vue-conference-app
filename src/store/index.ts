@@ -1,12 +1,12 @@
 import type { Store } from 'vuex';
 import { createStore, useStore as baseUseStore } from 'vuex';
 
-import type { AppearanceState } from './modules/appearance';
-import appearance from './modules/appearance';
 import type { LocationState } from './modules/locations';
 import locations from './modules/locations';
 import type { SessionState } from './modules/sessions';
 import sessions from './modules/sessions';
+import type { SettingsState } from './modules/settings';
+import settings from './modules/settings';
 import type { SpeakerState } from './modules/speakers';
 import speakers from './modules/speakers';
 import type { User } from './modules/user';
@@ -17,7 +17,7 @@ export interface StoreState {
   sessions: SessionState;
   speakers: SpeakerState;
   user: User;
-  appearance: AppearanceState;
+  settings: SettingsState;
 }
 
 const store = createStore<StoreState>({
@@ -26,7 +26,7 @@ const store = createStore<StoreState>({
     sessions,
     speakers,
     user,
-    appearance,
+    settings,
   },
   strict: process.env.NODE_ENV !== 'production',
 });
