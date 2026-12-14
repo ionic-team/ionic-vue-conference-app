@@ -15,6 +15,12 @@ export interface Session {
   hide?: boolean;
 }
 
+/* What the schedule filter passes back when Done is tapped. */
+export interface ScheduleFilter {
+  trackFilters: string[];
+  favoritesOnly: boolean;
+}
+
 export interface SessionState {
   searchText: string;
   trackFilters: string[];

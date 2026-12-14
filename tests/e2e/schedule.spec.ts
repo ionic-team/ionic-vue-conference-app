@@ -6,17 +6,18 @@ import {
   isIos,
   openSchedule,
   openSearch,
-  segmentButton,
   sessionItem,
   sessionLink,
+  showFavoritesOnly,
   swipeOpen,
   visible,
 } from './helpers';
 
-/* Favorites a session from the All segment with its sliding item and confirms the alert. */
+/* Favorites a session with its sliding item and confirms the alert. */
 const addFavorite = async (page: Page, name: string): Promise<void> => {
-  await swipeOpen(page, sessionItem(page, name));
-  await visible(page.getByRole('button', { name: 'Favorite' })).click();
+  const item = sessionItem(page, name);
+  await swipeOpen(page, item);
+  await item.getByRole('button', { name: 'Favorite' }).click();
   await expect(page.getByRole('alertdialog', { name: 'Favorite Added' })).toBeVisible();
   await page.getByRole('button', { name: 'OK' }).click();
 };
@@ -82,36 +83,72 @@ test.describe('Schedule', () => {
     await expect(visible(page.getByText('No Sessions Found'))).toBeVisible();
   });
 
-  test('shows only favorited sessions under Favorites', async ({ page }) => {
+  test('Favorites only shows only favorited sessions', async ({ page }) => {
     await addFavorite(page, 'Ionic Tooling');
 
-    await segmentButton(page, 'Favorites').click();
+    await showFavoritesOnly(page, true);
 
     await expect(visible(page.locator('ion-item-sliding')).getByRole('heading')).toHaveText(['Ionic Tooling']);
     await expect(visible(page.locator('ion-item-divider'))).toHaveText(['9:15 am']);
 
-    await segmentButton(page, 'All').click();
+    await showFavoritesOnly(page, false);
     await expect(sessionLink(page, 'Breakfast')).toBeVisible();
   });
 
-  test('shows the empty state under Favorites when there are none', async ({ page }) => {
-    await segmentButton(page, 'Favorites').click();
+  test('Favorites only shows the empty state when there are no favorites', async ({ page }) => {
+    await showFavoritesOnly(page, true);
 
     await expect(visible(page.getByText('No Sessions Found'))).toBeVisible();
     await expect(visible(page.locator('ion-item-sliding'))).toHaveCount(0);
   });
 
-  test('removes a session from Favorites with its sliding item', async ({ page }) => {
+  test('removes a session with its sliding item while Favorites only is on', async ({ page }) => {
     await addFavorite(page, 'Ionic Tooling');
-    await segmentButton(page, 'Favorites').click();
+    await showFavoritesOnly(page, true);
     await expect(sessionLink(page, 'Ionic Tooling')).toBeVisible();
 
     await swipeOpen(page, sessionItem(page, 'Ionic Tooling'));
-    await visible(page.getByRole('button', { name: 'Remove' })).click();
+    await sessionItem(page, 'Ionic Tooling').getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(page.getByRole('alertdialog', { name: 'Remove Favorite' })).toBeVisible();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
 
     await expect(visible(page.getByText('No Sessions Found'))).toBeVisible();
+  });
+
+  test('favorite sessions are marked with a star', async ({ page }) => {
+    const favoriteStar = (name: string) => sessionItem(page, name).getByRole('img', { name: 'Favorite' });
+    await expect(favoriteStar('Breakfast')).toHaveCount(0);
+
+    await addFavorite(page, 'Breakfast');
+
+    await expect(favoriteStar('Breakfast')).toBeVisible();
+    await expect(favoriteStar('Ionic Tooling')).toHaveCount(0);
+  });
+
+  test('the schedule shows which filters are on', async ({ page }) => {
+    await addFavorite(page, 'Breakfast');
+    await button(page, 'Filter').click();
+    const modal = page.locator('ion-modal');
+    await modal.getByRole('checkbox', { name: 'Vue' }).click();
+    await modal.getByRole('switch', { name: 'Favorites only' }).click();
+    await modal.getByRole('button', { name: 'Done' }).click();
+    await expect(modal).toBeHidden();
+    await expect(visible(page.locator('ion-item-sliding')).getByRole('heading')).toHaveText(['Breakfast']);
+
+    if (await isIos(page)) {
+      await button(page, 'Filtered by: Favorites, 9 of 10 Tracks').click();
+      await expect(modal.getByText('Filter Sessions')).toBeVisible();
+      return;
+    }
+
+    const favoritesChip = button(page, 'Favorites');
+    await expect(favoritesChip).toHaveAttribute('aria-pressed', 'true');
+    await favoritesChip.click();
+    await expect(favoritesChip).toHaveAttribute('aria-pressed', 'false');
+    await expect(visible(page.locator('ion-item-sliding'))).toHaveCount(18);
+
+    await button(page, '9 of 10 Tracks').click();
+    await expect(modal.getByText('Filter Sessions')).toBeVisible();
   });
 
   test('the filter modal can exclude a track and include it again', async ({ page }) => {
@@ -151,11 +188,12 @@ test.describe('Schedule', () => {
     await expect(visible(page.getByText('No Sessions Found'))).toBeVisible();
   });
 
-  test('closing the filter without Done keeps the tracks', async ({ page }) => {
+  test('closing the filter without Done keeps the filter', async ({ page }) => {
     await button(page, 'Filter').click();
     const modal = page.locator('ion-modal');
     await modal.getByRole('checkbox', { name: 'Food' }).click();
     await expect(modal.getByRole('checkbox', { name: 'Food' })).not.toBeChecked();
+    await modal.getByRole('switch', { name: 'Favorites only' }).click();
 
     // Escape closes the modal the way swiping the card down or tapping the backdrop does.
     await page.keyboard.press('Escape');
@@ -164,6 +202,7 @@ test.describe('Schedule', () => {
     await expect(visible(page.locator('ion-item-sliding'))).toHaveCount(20);
     await button(page, 'Filter').click();
     await expect(modal.getByRole('checkbox', { name: 'Food' })).toBeChecked();
+    await expect(modal.getByRole('switch', { name: 'Favorites only' })).not.toBeChecked();
   });
 
   test('the filter toolbar buttons keep their casing', async ({ page }) => {
@@ -196,12 +235,16 @@ test.describe('Schedule', () => {
     await expect(visible(page.getByText('No Sessions Found'))).toBeHidden();
   });
 
-  test('Reset in the filter deselects every track', async ({ page }) => {
+  test('Reset in the filter deselects every track and turns off Favorites only', async ({ page }) => {
     test.skip(await isIos(page), 'iOS shows Cancel instead of Reset');
     await button(page, 'Filter').click();
     const modal = page.locator('ion-modal');
+    const favoritesOnly = modal.getByRole('switch', { name: 'Favorites only' });
+    await favoritesOnly.click();
+    await expect(favoritesOnly).toBeChecked();
     await modal.getByRole('button', { name: 'Reset' }).click();
     await expect(modal.getByRole('checkbox', { checked: true })).toHaveCount(0);
+    await expect(favoritesOnly).not.toBeChecked();
 
     await modal.getByRole('checkbox', { name: 'Workshop' }).click();
     await modal.getByRole('button', { name: 'Done' }).click();
@@ -217,6 +260,7 @@ test.describe('Schedule', () => {
     const modal = page.locator('ion-modal');
     await modal.getByRole('checkbox', { name: 'Food' }).click();
     await expect(modal.getByRole('checkbox', { name: 'Food' })).not.toBeChecked();
+    await modal.getByRole('switch', { name: 'Favorites only' }).click();
 
     await modal.getByRole('button', { name: 'Cancel' }).click();
     await expect(modal).toBeHidden();
@@ -226,6 +270,7 @@ test.describe('Schedule', () => {
 
     await button(page, 'Filter').click();
     await expect(modal.getByRole('checkbox', { name: 'Food' })).toBeChecked();
+    await expect(modal.getByRole('switch', { name: 'Favorites only' })).not.toBeChecked();
   });
 
   test('search and the track filter combine', async ({ page }) => {
@@ -252,27 +297,37 @@ test.describe('Schedule', () => {
     await expect(sessionLink(page, 'Getting Started with Ionic')).toBeHidden();
   });
 
+  test('search and Favorites only combine', async ({ page }) => {
+    await addFavorite(page, 'Ionic Tooling');
+    await addFavorite(page, 'Breakfast');
+    await showFavoritesOnly(page, true);
+
+    await (await openSearch(page)).fill('ionic');
+
+    await expect(visible(page.locator('ion-item-sliding')).getByRole('heading')).toHaveText(['Ionic Tooling']);
+  });
+
   test('favoriting a session that is already a favorite offers to remove it', async ({ page }) => {
     await addFavorite(page, 'Ionic Tooling');
 
     await swipeOpen(page, sessionItem(page, 'Ionic Tooling'));
-    await visible(page.getByRole('button', { name: 'Favorite' })).click();
+    await sessionItem(page, 'Ionic Tooling').getByRole('button', { name: 'Favorite', exact: true }).click();
     const alert = page.getByRole('alertdialog', { name: 'Favorite already added' });
     await expect(alert).toContainText('Would you like to remove this session from your favorites?');
     await alert.getByRole('button', { name: 'Cancel' }).click();
     await expect(alert).toBeHidden();
 
     // Cancel keeps the favorite.
-    await segmentButton(page, 'Favorites').click();
+    await showFavoritesOnly(page, true);
     await expect(visible(page.locator('ion-item-sliding')).getByRole('heading')).toHaveText(['Ionic Tooling']);
 
-    await segmentButton(page, 'All').click();
+    await showFavoritesOnly(page, false);
     await swipeOpen(page, sessionItem(page, 'Ionic Tooling'));
-    await visible(page.getByRole('button', { name: 'Favorite' })).click();
+    await sessionItem(page, 'Ionic Tooling').getByRole('button', { name: 'Favorite', exact: true }).click();
     await alert.getByRole('button', { name: 'Remove' }).click();
     await expect(alert).toBeHidden();
 
-    await segmentButton(page, 'Favorites').click();
+    await showFavoritesOnly(page, true);
     await expect(visible(page.getByText('No Sessions Found'))).toBeVisible();
   });
 
