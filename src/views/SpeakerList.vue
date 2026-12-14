@@ -163,6 +163,6 @@ ion-col:not(:last-of-type) .speaker-card {
 
 .md ion-list {
   padding: 0;
-  border-top: 1px solid var(--ion-color-step-150, #d7d8da);
+  border-top: 1px solid var(--ion-background-color-step-150, #d7d8da);
 }
 </style>
