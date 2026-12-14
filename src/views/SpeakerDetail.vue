@@ -140,7 +140,7 @@ ion-toolbar ion-menu-button {
   margin-top: 20px;
   margin-bottom: 20px;
 
-  background: var(--ion-color-step-150, #d7d8da);
+  background: var(--ion-background-color-step-150, #d7d8da);
 }
 
 ion-chip[color='twitter'] {

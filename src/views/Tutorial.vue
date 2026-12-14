@@ -104,7 +104,7 @@ p {
   padding: 0 40px;
   font-size: 14px;
   line-height: 1.5;
-  color: var(--ion-color-step-600, #60646b);
+  color: var(--ion-text-color-step-400, #60646b);
 }
 
 p b {
