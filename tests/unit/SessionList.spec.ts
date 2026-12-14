@@ -14,10 +14,9 @@ const { alertCreate, modalCreate, mode } = vi.hoisted(() => ({
   mode: { current: 'md' },
 }));
 
-vi.mock('@ionic/core/components', () => ({ getMode: () => mode.current }));
-
 // Render each Ionic component as its own tag so the test can find groups, items and dividers.
 vi.mock('@ionic/vue', async () => ({
+  getMode: () => mode.current,
   ...(await import('./ionicStubs')).ionTags(
     'IonPage',
     'IonHeader',

@@ -79,7 +79,6 @@
 </style>
 
 <script lang="ts" setup>
-import { getMode } from '@ionic/core/components';
 import {
   IonPage,
   IonHeader,
@@ -96,6 +95,7 @@ import {
   IonFooter,
   IonToggle,
   modalController,
+  getMode,
 } from '@ionic/vue';
 import {
   logoIonic,
