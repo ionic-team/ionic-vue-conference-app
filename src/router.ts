@@ -7,7 +7,7 @@ const privateRoute: RouteRecordRaw['beforeEnter'] = async function () {
   // On a reload the saved login may not be restored yet.
   await loadUserData();
   if (!store.state.user.isAuthenticated) {
-    return { name: 'login' };
+    return { name: 'signin' };
   }
   return true;
 };
@@ -49,9 +49,9 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/Settings.vue'),
   },
   {
-    path: '/login',
-    name: 'login',
-    component: () => import('@/views/Login.vue'),
+    path: '/signin',
+    name: 'signin',
+    component: () => import('@/views/Signin.vue'),
   },
   {
     path: '/signup',
@@ -108,6 +108,8 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   { path: '/', redirect: 'tutorial' },
+  // An unknown address opens the schedule instead of an empty page
+  { path: '/:pathMatch(.*)*', redirect: '/tabs/schedule' },
 ];
 
 const router = createRouter({

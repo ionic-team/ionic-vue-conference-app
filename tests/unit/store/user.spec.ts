@@ -1,5 +1,5 @@
 import { Preferences } from '@capacitor/preferences';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { Store } from 'vuex';
 
 import { createTestStore } from './createTestStore';
@@ -13,10 +13,6 @@ const saved = async (key: string) => (await Preferences.get({ key })).value;
 beforeEach(async () => {
   await Preferences.clear();
   store = createTestStore();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe('user', () => {
@@ -49,7 +45,7 @@ describe('user', () => {
 
   it('logs out, resetting the user and forgetting the saved login', async () => {
     await store.dispatch('logIn', 'ionitron');
-    store.commit('updateUserPicture', '/avatar.png');
+    await store.dispatch('updateUserPicture', 'data:image/jpeg;base64,me');
 
     await store.dispatch('logOut');
 
@@ -61,6 +57,7 @@ describe('user', () => {
     });
     expect(await saved('hasLoggedIn')).toBeNull();
     expect(await saved('username')).toBeNull();
+    expect(await saved('picture')).toBeNull();
   });
 
   it('can log in again after logging out', async () => {
@@ -90,6 +87,17 @@ describe('user', () => {
 
     expect(store.state.user.isAuthenticated).toBe(true);
     expect(store.state.user.userName).toBe('ionitron');
+    expect(store.state.user.pictureLocation).toBeNull();
+  });
+
+  it('restores a saved picture with the login', async () => {
+    await Preferences.set({ key: 'hasLoggedIn', value: 'true' });
+    await Preferences.set({ key: 'username', value: 'ionitron' });
+    await Preferences.set({ key: 'picture', value: 'data:image/jpeg;base64,me' });
+
+    await store.dispatch('loadUserData');
+
+    expect(store.state.user.pictureLocation).toBe('data:image/jpeg;base64,me');
   });
 
   it('stays logged out without a saved login', async () => {
@@ -109,13 +117,20 @@ describe('user', () => {
     expect(other.state.sessions.favoriteSessions).toEqual([]);
   });
 
-  it('updates the user picture after a short delay', async () => {
-    vi.useFakeTimers();
+  it('saves the user picture', async () => {
+    await store.dispatch('updateUserPicture', 'data:image/jpeg;base64,me');
 
-    await store.dispatch('updateUserPicture', '/avatar.png');
-    vi.advanceTimersByTime(50);
+    expect(store.state.user.pictureLocation).toBe('data:image/jpeg;base64,me');
+    expect(await saved('picture')).toBe('data:image/jpeg;base64,me');
+  });
 
-    expect(store.state.user.pictureLocation).toBe('/avatar.png');
+  it('removes the picture when it is set to null', async () => {
+    await store.dispatch('updateUserPicture', 'data:image/jpeg;base64,me');
+
+    await store.dispatch('updateUserPicture', null);
+
+    expect(store.state.user.pictureLocation).toBeNull();
+    expect(await saved('picture')).toBeNull();
   });
 
   it('marks the tutorial as seen', async () => {
