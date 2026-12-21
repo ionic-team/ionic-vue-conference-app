@@ -187,8 +187,8 @@ describe('Account', () => {
   });
 
   it.each([
-    { option: 'Take Photo', source: 'CAMERA' },
-    { option: 'Choose from Library', source: 'PHOTOS' },
+    { option: 'Take Photo', source: 'camera' },
+    { option: 'Choose from Library', source: 'library' },
   ])('saves the photo from $option', async ({ option, source }) => {
     getPicture.mockResolvedValue(photo);
     const wrapper = await mountAccount();

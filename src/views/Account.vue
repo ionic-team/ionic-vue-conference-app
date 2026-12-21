@@ -40,7 +40,6 @@
 </template>
 
 <script setup lang="ts">
-import { CameraSource } from '@capacitor/camera';
 import {
   IonPage,
   IonHeader,
@@ -65,6 +64,7 @@ import { computed } from 'vue';
 import { useStore } from '@/store';
 import { avatarUrl } from '@/util/avatar';
 import { getPicture } from '@/util/picture';
+import type { PictureSource } from '@/util/picture';
 
 const store = useStore();
 const ionRouter = useIonRouter();
@@ -75,7 +75,7 @@ const picture = computed(() => avatarUrl(username.value ?? '', store.state.user.
 
 const savePicture = (picture: string | null) => store.dispatch('updateUserPicture', picture);
 
-const choosePicture = async (source: CameraSource.Camera | CameraSource.Photos) => {
+const choosePicture = async (source: PictureSource) => {
   const picture = await getPicture(source);
   // Backing out of the camera or the picker keeps the current picture
   if (picture) {
@@ -85,8 +85,8 @@ const choosePicture = async (source: CameraSource.Camera | CameraSource.Photos) 
 
 const updatePicture = async () => {
   const buttons = [
-    { text: 'Take Photo', handler: () => choosePicture(CameraSource.Camera) },
-    { text: 'Choose from Library', handler: () => choosePicture(CameraSource.Photos) },
+    { text: 'Take Photo', handler: () => choosePicture('camera') },
+    { text: 'Choose from Library', handler: () => choosePicture('library') },
   ];
   if (hasOwnPicture.value) {
     buttons.push({ text: 'Use Initials', handler: () => savePicture(null) });
