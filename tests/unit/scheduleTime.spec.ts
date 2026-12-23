@@ -14,6 +14,12 @@ describe('formatTime', () => {
     expect(formatTime('2047-05-15T13:00:00Z', 'America/Chicago')).toBe('8:00 am');
     expect(formatTime('2047-05-15T08:00:00-05:00', 'America/New_York')).toBe('9:00 am');
   });
+
+  it('formats the clock time on a 24-hour clock', () => {
+    expect(formatTime('2047-05-15T08:00:00-05:00', 'America/Chicago', true)).toBe('08:00');
+    expect(formatTime('2047-05-15T15:30:00-05:00', 'America/Chicago', true)).toBe('15:30');
+    expect(formatTime('2047-05-15T00:00:00-05:00', 'America/Chicago', true)).toBe('00:00');
+  });
 });
 
 describe('formatDayShort', () => {

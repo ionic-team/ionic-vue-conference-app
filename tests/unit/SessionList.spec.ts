@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Store } from 'vuex';
 
 import { stubFetch } from './fixtures';
@@ -155,6 +155,33 @@ describe('SessionList', () => {
     const wrapper = await mountSessionList();
 
     expect(wrapper.find('ion-item-sliding p').text()).toBe('8:00 am — 9:00 am: Dining Hall');
+  });
+
+  it('shows times in the device time zone when the conference time zone is turned off', async () => {
+    const resolvedOptions = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      timeZone: 'America/New_York',
+    } as Intl.ResolvedDateTimeFormatOptions);
+    onTestFinished(() => resolvedOptions.mockRestore());
+    const wrapper = await mountSessionList();
+
+    await store.dispatch('setConferenceTimeZone', false);
+    await flushPromises();
+
+    expect(groups(wrapper).map((group) => group.time)).toEqual(['9:00 am', '10:15 am', '11:00 am']);
+    const gettingStarted = wrapper
+      .findAll('ion-item-sliding')
+      .find((item) => item.find('h3').text() === 'Getting Started with Ionic')!;
+    expect(gettingStarted.find('p').text()).toBe('10:30 am — 10:45 am: Hall 2');
+  });
+
+  it('shows times on a 24-hour clock when that time format is picked', async () => {
+    const wrapper = await mountSessionList();
+
+    await store.dispatch('setTimeFormat', '24h');
+    await flushPromises();
+
+    expect(groups(wrapper).map((group) => group.time)).toEqual(['08:00', '09:15', '10:00']);
+    expect(wrapper.find('ion-item-sliding p').text()).toBe('08:00 — 09:00: Dining Hall');
   });
 
   it('updates the list when the search changes', async () => {

@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { star, starOutline } from 'ionicons/icons';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Store } from 'vuex';
 
 import { stubFetch } from './fixtures';
@@ -77,6 +77,20 @@ describe('SessionDetail', () => {
     expect(wrapper.find('h1').text()).toBe('Keynote: The Future of Ionic');
     expect(wrapper.find('ion-text').text()).toContain('Thursday, May 16');
     expect(wrapper.find('ion-text').text()).toContain('9:00 am – 10:00 am');
+  });
+
+  it('shows the times in the device time zone when the conference time zone is turned off', async () => {
+    const resolvedOptions = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      timeZone: 'America/New_York',
+    } as Intl.ResolvedDateTimeFormatOptions);
+    onTestFinished(() => resolvedOptions.mockRestore());
+    const wrapper = await mountSessionDetail();
+
+    await store.dispatch('setConferenceTimeZone', false);
+    await flushPromises();
+
+    expect(wrapper.find('ion-text').text()).toContain('Wednesday, May 15');
+    expect(wrapper.find('ion-text').text()).toContain('10:30 am – 10:45 am');
   });
 
   it('shows the session whose id is in the route', async () => {
