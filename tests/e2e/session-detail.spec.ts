@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 import {
   backButton,
@@ -29,46 +30,108 @@ const goBackToSchedule = async (page: Page): Promise<void> => {
   await expect(page).toHaveURL(/\/tabs\/schedule$/);
 };
 
+interface DataSession {
+  id: string;
+  name: string;
+  location: string;
+  description: string;
+  categories: string[];
+  eventType?: string;
+}
+
+// Every session in the conference data the app loads.
+const allSessions = (
+  JSON.parse(readFileSync(new URL('../../public/data/data.json', import.meta.url), 'utf8')) as {
+    schedule: { groups: { sessions: DataSession[] }[] }[];
+  }
+).schedule.flatMap((day) => day.groups.flatMap((group) => group.sessions));
+
+// A session on the first day that is neither a meal nor a break.
+const KEYNOTE = 'Keynote: Building for Every Platform';
+
 test.beforeEach(async ({ page }) => {
   await openSchedule(page);
 });
 
 test.describe('Session detail', () => {
-  test('shows the session title, track, time and location', async ({ page }) => {
+  test('shows the session title, category, time and location', async ({ page }) => {
     await openSession(page, 'Getting Started with Ionic');
 
-    await expect(page).toHaveURL(/\/tabs\/schedule\/session\/2$/);
+    await expect(page).toHaveURL(/\/tabs\/schedule\/session\/6$/);
     const content = sessionPage(page, 'Getting Started with Ionic').locator('ion-content');
-    await expect(content.getByText('Ionic', { exact: true })).toBeVisible();
-    await expect(content).toContainText('Wednesday, May 15');
-    await expect(content).toContainText('9:30 am – 9:45 am');
-    await expect(content).toContainText('Hall 2');
+    await expect(content.locator('.category-chip')).toHaveText(['Ionic']);
+    await expect(content).toContainText('Monday, October 14');
+    await expect(content).toContainText('10:00 am – 10:45 am');
+    await expect(content).toContainText('Lecture Hall');
+  });
+
+  test('shows the Monday design session from 9:30 to 9:55 am as a 25-minute session', async ({ page }) => {
+    const name = 'Designing Cross-Platform Experiences That Feel Native';
+    await openSession(page, name);
+
+    await expect(page).toHaveURL(/\/tabs\/schedule\/session\/75$/);
+    const content = sessionPage(page, name).locator('ion-content');
+    await expect(content.locator('.category-chip')).toHaveText(['Design']);
+    await expect(content.locator('.date-tile')).toHaveText(/Oct\s*14/);
+    await expect(content.locator('.session-date')).toHaveText('Monday, October 14');
+    await expect(content.locator('.session-time')).toHaveText('9:30 am – 9:55 am');
+    await expect(content.locator('.session-duration')).toHaveText('25-minute session');
+    await expect(content.locator('.session-location')).toHaveText('Hall of Ideas F');
+    await expect(content.locator('ion-item').getByRole('heading')).toHaveText(['Gino Giraffe']);
+  });
+
+  test('a general event shows its event badge instead of a category chip', async ({ page }) => {
+    await openSession(page, 'Lunch');
+
+    const content = sessionPage(page, 'Lunch').locator('ion-content');
+    await expect(content).toContainText('Monday, October 14');
+    await expect(content.locator('.event-badge')).toHaveText(['Food & Drink']);
+    await expect(content.locator('.category-chip')).toHaveCount(0);
+  });
+
+  test('lists the session speakers and opens one in the schedule tab', async ({ page }) => {
+    await openSession(page, 'Getting Started with Ionic');
+
+    const speaker = sessionPage(page, 'Getting Started with Ionic')
+      .locator('ion-item')
+      .filter({ hasText: 'Karl Kitten' });
+    await expect(speaker).toBeVisible();
+    await speaker.click();
+
+    await expect(page).toHaveURL(/\/tabs\/schedule\/speaker\/\d+$/);
+    const speakerPage = tabPage(page).filter({ has: page.getByRole('heading', { name: 'Karl Kitten', level: 2 }) });
+    await expect(speakerPage).toBeVisible();
+
+    // The session page is still visible while the speaker page animates in, so use the speaker page back button.
+    await speakerPage.getByRole('button', { name: /^back$/i }).click();
+
+    await expect(page).toHaveURL(/\/tabs\/schedule\/session\/6$/);
   });
 
   test('shows the day of a session on a later day', async ({ page }) => {
-    await selectDay(page, 'Thursday, May 16');
-    await openSession(page, 'Keynote: The Future of Ionic');
+    await selectDay(page, 'Tuesday, October 15');
+    await openSession(page, "Keynote: What's Next for Cross-Platform Development");
 
-    await expect(page).toHaveURL(/\/tabs\/schedule\/session\/22$/);
-    const content = sessionPage(page, 'Keynote: The Future of Ionic').locator('ion-content');
-    await expect(content).toContainText('Thursday, May 16');
-    await expect(content).toContainText('9:00 am – 9:45 am');
+    await expect(page).toHaveURL(/\/tabs\/schedule\/session\/27$/);
+    const content = sessionPage(page, "Keynote: What's Next for Cross-Platform Development").locator('ion-content');
+    await expect(content).toContainText('Tuesday, October 15');
+    await expect(content).toContainText('9:00 am – 10:00 am');
   });
 
   test('the favorite and share buttons have accessible names', async ({ page }) => {
-    await openSession(page, 'Ionic Tooling');
+    await openSession(page, KEYNOTE);
 
-    const detail = sessionPage(page, 'Ionic Tooling');
+    const detail = sessionPage(page, KEYNOTE);
     await expect(button(detail, 'Add favorite')).toBeVisible();
     await expect(button(detail, 'Share')).toBeVisible();
   });
 
   test('the share button opens the share options', async ({ page }) => {
-    await openSession(page, 'Ionic Tooling');
+    await openSession(page, KEYNOTE);
 
-    await button(sessionPage(page, 'Ionic Tooling'), 'Share').click();
+    await button(sessionPage(page, KEYNOTE), 'Share').click();
 
-    const sheet = page.getByRole('dialog', { name: 'Share Ionic Tooling' });
+    const sheet = page.getByRole('dialog', { name: `Share ${KEYNOTE}` });
     await expect(sheet.getByRole('button')).toHaveText(['Copy Link', 'Share via ...', 'Cancel']);
     await sheet.getByRole('button', { name: 'Cancel' }).click();
     await expect(sheet).toHaveCount(0);
@@ -76,10 +139,10 @@ test.describe('Session detail', () => {
 
   test('Copy Link in the share sheet copies the session link', async ({ context, page }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await openSession(page, 'Ionic Tooling');
+    await openSession(page, KEYNOTE);
 
-    await button(sessionPage(page, 'Ionic Tooling'), 'Share').click();
-    const sheet = page.getByRole('dialog', { name: 'Share Ionic Tooling' });
+    await button(sessionPage(page, KEYNOTE), 'Share').click();
+    const sheet = page.getByRole('dialog', { name: `Share ${KEYNOTE}` });
     await sheet.getByRole('button', { name: 'Copy Link' }).click();
 
     await expect(sheet).toHaveCount(0);
@@ -87,45 +150,70 @@ test.describe('Session detail', () => {
   });
 
   test('opens a session from a direct link', async ({ page }) => {
-    await page.goto('/tabs/schedule/session/7');
+    await page.goto('/tabs/schedule/session/51');
 
-    await expect(sessionPage(page, 'The Evolution of Ionicons')).toContainText('Hall 2', { timeout: DATA_TIMEOUT });
+    await expect(sessionPage(page, 'The Evolution of Ionicons')).toContainText('Hall of Ideas F', {
+      timeout: DATA_TIMEOUT,
+    });
+  });
+
+  test('every session opens from a direct link with its title, badge, location and description', async ({ page }) => {
+    // One page load per session, so allow more time than a single test needs.
+    test.setTimeout(240_000);
+    expect(allSessions.length).toBeGreaterThan(0);
+
+    for (const session of allSessions) {
+      await page.goto(`/tabs/schedule/session/${session.id}`);
+
+      const detail = sessionPage(page, session.name);
+      await expect(detail, `session ${session.id}`).toBeVisible({ timeout: DATA_TIMEOUT });
+      await expect(detail.locator('.session-location'), `session ${session.id}`).toHaveText(session.location);
+      await expect(detail.locator('.description'), `session ${session.id}`).toHaveText(session.description);
+      const label = `session ${session.id}`;
+      if (session.categories.length) {
+        await expect(detail.locator('.category-chip'), label).toHaveText(session.categories);
+        await expect(detail.locator('.event-badge'), label).toHaveCount(0);
+      } else {
+        await expect(detail.locator('.event-badge'), label).toHaveText([session.eventType ?? '']);
+        await expect(detail.locator('.category-chip'), label).toHaveCount(0);
+      }
+    }
   });
 
   test('the back button returns to the schedule', async ({ page }) => {
-    await openSession(page, 'Ionic Tooling');
+    await openSession(page, KEYNOTE);
 
     await goBackToSchedule(page);
 
     await expect(visibleTitle(page)).toHaveText('Schedule');
-    await expect(sessionLink(page, 'Ionic Tooling')).toBeVisible();
-    await expect(visible(page.locator('ion-item-sliding'))).toHaveCount(20);
+    await expect(sessionLink(page, KEYNOTE)).toBeVisible();
+    await expect(visible(page.locator('ion-item-sliding'))).toHaveCount(23);
   });
 
   test('favoriting a session adds it to Favorites', async ({ page }) => {
-    await openSession(page, 'Ionic Tooling');
-    await button(sessionPage(page, 'Ionic Tooling'), 'Add favorite').click();
-    await expect(button(sessionPage(page, 'Ionic Tooling'), 'Remove favorite')).toBeVisible();
+    await openSession(page, KEYNOTE);
+    await button(sessionPage(page, KEYNOTE), 'Add favorite').click();
+    await expect(button(sessionPage(page, KEYNOTE), 'Remove favorite')).toBeVisible();
     await goBackToSchedule(page);
 
     await showFavoritesOnly(page, true);
 
-    await expect(visible(page.locator('ion-item-sliding')).getByRole('heading')).toHaveText(['Ionic Tooling']);
+    await expect(visible(page.locator('ion-item-sliding')).getByRole('heading')).toHaveText([KEYNOTE]);
   });
 
   test('unfavoriting a session removes it from Favorites', async ({ page }) => {
-    await openSession(page, 'Ionic Tooling');
-    await button(sessionPage(page, 'Ionic Tooling'), 'Add favorite').click();
+    await openSession(page, KEYNOTE);
+    await button(sessionPage(page, KEYNOTE), 'Add favorite').click();
     await goBackToSchedule(page);
     await showFavoritesOnly(page, true);
-    await expect(sessionItem(page, 'Ionic Tooling')).toBeVisible();
+    await expect(sessionItem(page, KEYNOTE)).toBeVisible();
 
-    await openSession(page, 'Ionic Tooling');
-    await button(sessionPage(page, 'Ionic Tooling'), 'Remove favorite').click();
-    await expect(button(sessionPage(page, 'Ionic Tooling'), 'Add favorite')).toBeVisible();
+    await openSession(page, KEYNOTE);
+    await button(sessionPage(page, KEYNOTE), 'Remove favorite').click();
+    await expect(button(sessionPage(page, KEYNOTE), 'Add favorite')).toBeVisible();
     await goBackToSchedule(page);
 
     await expect(visible(page.getByText('No Sessions Found'))).toBeVisible();
-    await expect(sessionItem(page, 'Ionic Tooling')).toBeHidden();
+    await expect(sessionItem(page, KEYNOTE)).toBeHidden();
   });
 });
