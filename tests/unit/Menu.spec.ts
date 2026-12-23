@@ -20,10 +20,9 @@ vi.mock('@/router', () => ({
 }));
 vi.mock('@ionic/vue', async () => ({
   ...(await import('./ionicStubs')).ionTags(
+    'IonAvatar',
+    'IonCard',
     'IonContent',
-    'IonMenuButton',
-    'IonButtons',
-    'IonHeader',
     'IonIcon',
     'IonItem',
     'IonLabel',
@@ -31,18 +30,21 @@ vi.mock('@ionic/vue', async () => ({
     'IonListHeader',
     'IonMenu',
     'IonMenuToggle',
-    'IonTitle',
-    'IonToolbar',
   ),
   menuController: { enable: vi.fn().mockResolvedValue(undefined) },
 }));
 
-// The labels of the menu's items, in order.
-const itemLabels = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('ion-label').map((label) => label.text());
+type Wrapper = ReturnType<typeof mount>;
+
+// The labels of the page items in the menu's lists, in order.
+const itemLabels = (wrapper: Wrapper) => wrapper.findAll('ion-list ion-label').map((label) => label.text());
 
 // The menu item with this label.
-const menuItem = (wrapper: ReturnType<typeof mount>, label: string) =>
-  wrapper.findAll('ion-item').find((item) => item.find('ion-label').exists() && item.text() === label)!;
+const menuItem = (wrapper: Wrapper, label: string) =>
+  wrapper.findAll('ion-list ion-item').find((item) => item.text() === label)!;
+
+const initials = (username: string) =>
+  `https://api.dicebear.com/9.x/initials/svg?seed=${username}&backgroundColor=e0eafc&textColor=0054e9&fontWeight=600`;
 
 enableAutoUnmount(afterEach);
 
@@ -57,51 +59,88 @@ describe('Menu', () => {
     testStore.current = store;
   });
 
-  it('shows Login and Signup while logged out', () => {
+  it('shows the conference and its dates at the top', async () => {
     const wrapper = mount(Menu);
-
-    expect(itemLabels(wrapper)).toEqual(expect.arrayContaining(['Login', 'Signup', 'Support']));
-    expect(itemLabels(wrapper)).not.toContain('Account');
-    expect(itemLabels(wrapper)).not.toContain('Logout');
-  });
-
-  it('shows Account and Logout once logged in', async () => {
-    const wrapper = mount(Menu);
-
-    await store.dispatch('logIn', 'ionitron');
+    store.commit('updateSchedule', [{ date: '2047-05-15' }, { date: '2047-05-16' }, { date: '2047-05-17' }]);
     await flushPromises();
 
-    expect(itemLabels(wrapper)).toEqual(expect.arrayContaining(['Account', 'Logout', 'Support']));
-    expect(itemLabels(wrapper)).not.toContain('Login');
-    expect(itemLabels(wrapper)).not.toContain('Signup');
+    expect(wrapper.find('.menu-brand h2').text()).toBe('Ionic Conference');
+    expect(wrapper.find('.menu-brand p').text()).toBe('May 15–17, 2047 · Madison, WI');
   });
 
-  it('shows Settings while logged out', () => {
+  it('shows a card to sign in while logged out', () => {
     const wrapper = mount(Menu);
 
-    expect(itemLabels(wrapper)).toEqual(expect.arrayContaining(['Login', 'Settings']));
+    const guest = wrapper.find('.menu-account .menu-guest');
+    expect(guest.text()).toBe('Sign InSave your favorites');
+    expect(guest.attributes('router-link')).toBe('/signin');
+    expect(wrapper.find('.menu-user').exists()).toBe(false);
+  });
+
+  it('groups the menu into Conference and App', () => {
+    const wrapper = mount(Menu);
+
+    expect(wrapper.findAll('ion-list-header').map((header) => header.text())).toEqual(['Conference', 'App']);
+    expect(itemLabels(wrapper)).toEqual([
+      'Schedule',
+      'Speakers',
+      'Map',
+      'About',
+      'Settings',
+      'Support',
+      'Show Tutorial',
+    ]);
     expect(menuItem(wrapper, 'Settings').attributes('router-link')).toBe('/settings');
   });
 
-  it('shows Settings once logged in', async () => {
-    await store.dispatch('logIn', 'ionitron');
+  it('shows who is logged in at the top and Sign Out at the bottom', async () => {
     const wrapper = mount(Menu);
+
+    await store.dispatch('logIn', 'ionitron');
     await flushPromises();
 
-    expect(itemLabels(wrapper)).toEqual(expect.arrayContaining(['Logout', 'Settings']));
+    const user = wrapper.find('.menu-account .menu-user');
+    expect(user.find('h2').text()).toBe('ionitron');
+    expect(user.find('p').text()).toBe('View account');
+    expect(user.attributes('router-link')).toBe('/account');
+    expect(user.find('img').attributes('src')).toBe(initials('ionitron'));
+    expect(wrapper.find('.menu-guest').exists()).toBe(false);
+    expect(itemLabels(wrapper)).toEqual([
+      'Schedule',
+      'Speakers',
+      'Map',
+      'About',
+      'Settings',
+      'Support',
+      'Show Tutorial',
+      'Sign Out',
+    ]);
+  });
+
+  it('follows a username change and a new picture', async () => {
+    await store.dispatch('logIn', 'ionitron');
+    const wrapper = mount(Menu);
+
+    await store.dispatch('setUserName', 'capacitor');
+    await store.dispatch('updateUserPicture', 'data:image/jpeg;base64,me');
+    await flushPromises();
+
+    expect(wrapper.find('.menu-user h2').text()).toBe('capacitor');
+    expect(wrapper.find('.menu-user img').attributes('src')).toBe('data:image/jpeg;base64,me');
   });
 
   it('logs out and opens the schedule', async () => {
     await store.dispatch('logIn', 'ionitron');
     const wrapper = mount(Menu);
 
-    await menuItem(wrapper, 'Logout').trigger('click');
+    await menuItem(wrapper, 'Sign Out').trigger('click');
     await flushPromises();
 
     expect(store.state.user.isAuthenticated).toBe(false);
     expect((await Preferences.get({ key: 'hasLoggedIn' })).value).toBeNull();
     expect(push).toHaveBeenCalledWith('/tabs/schedule');
-    expect(itemLabels(wrapper)).toEqual(expect.arrayContaining(['Login', 'Signup']));
+    expect(itemLabels(wrapper)).not.toContain('Sign Out');
+    expect(wrapper.find('.menu-guest').exists()).toBe(true);
   });
 
   it('resets the tutorial flag when opening the tutorial', async () => {

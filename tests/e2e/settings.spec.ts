@@ -5,7 +5,7 @@ import {
   backButton,
   button,
   isIos,
-  login,
+  signIn,
   openMenu,
   openSchedule,
   sessionItem,
@@ -30,7 +30,7 @@ const openSettings = async (page: Page) => {
 /* Goes back to the schedule from the menu, since the tutorial is skipped once it has been seen. */
 const backToSchedule = async (page: Page) => {
   const menu = await openMenu(page);
-  await menu.getByRole('link', { name: 'Schedule' }).click();
+  await menu.getByRole('link', { name: 'Schedule', exact: true }).click();
   await expect(page).toHaveURL(/\/tabs\/schedule$/);
   await expect(visibleTitle(page)).toHaveText('Schedule');
 };
@@ -119,7 +119,7 @@ test.describe('Settings', () => {
   });
 
   test('the Settings page opens from the menu when logged in', async ({ page }) => {
-    await login(page, 'ionitron');
+    await signIn(page, 'ionitron');
 
     await openSettings(page);
 

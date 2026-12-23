@@ -3,15 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Support from '@/views/Support.vue';
 
-const { toastCreate, toastDismiss, present, alertCreate, leaveGuard } = vi.hoisted(() => ({
+const { toastCreate, toastDismiss, toastGetTop, present, alertCreate, leaveGuard, mode } = vi.hoisted(() => ({
   toastCreate: vi.fn(),
   toastDismiss: vi.fn(),
+  toastGetTop: vi.fn(),
+  mode: { current: 'md' },
   present: vi.fn(),
   alertCreate: vi.fn(),
   leaveGuard: { current: null as null | (() => Promise<boolean>) },
 }));
 
-vi.mock('/assets/img/appicon.svg', () => ({ default: '' }));
 vi.mock('vue-router', () => ({
   onBeforeRouteLeave: (guard: () => Promise<boolean>) => {
     leaveGuard.current = guard;
@@ -21,10 +22,11 @@ vi.mock('@ionic/vue', async () => {
   const { ionInput, ionTags } = await import('./ionicStubs');
   return {
     ...ionTags('IonPage', 'IonHeader', 'IonToolbar', 'IonButtons', 'IonMenuButton', 'IonButton', 'IonContent'),
-    ...ionTags('IonTitle', 'IonRow', 'IonCol'),
+    ...ionTags('IonTitle', 'IonIcon', 'IonItem', 'IonList', 'IonNote', 'IonText'),
     IonTextarea: ionInput('ion-textarea'),
     alertController: { create: alertCreate },
-    toastController: { create: toastCreate, dismiss: toastDismiss },
+    toastController: { create: toastCreate, dismiss: toastDismiss, getTop: toastGetTop },
+    getMode: () => mode.current,
   };
 });
 
@@ -45,6 +47,14 @@ const showsError = (wrapper: ReturnType<typeof mount>) => {
   return classes.includes('ion-touched') && classes.includes('ion-invalid');
 };
 
+const submit = async (wrapper: ReturnType<typeof mount>) => {
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+};
+
+// The line under the iOS form, a hint that turns into the required message.
+const hint = (wrapper: ReturnType<typeof mount>) => wrapper.find('ion-note.form-hint');
+
 const mountSupport = async () => {
   const wrapper = mount(Support);
   await flushPromises();
@@ -57,65 +67,49 @@ beforeEach(() => {
   vi.clearAllMocks();
   toastCreate.mockResolvedValue({ present });
   toastDismiss.mockResolvedValue(true);
+  toastGetTop.mockResolvedValue(undefined);
   leaveGuard.current = null;
+  mode.current = 'md';
 });
 
 describe('Support', () => {
-  it('warns that support requests are not really sent', async () => {
+  it('does not open a toast until a message is sent', async () => {
     await mountSupport();
 
-    expect(toastMessages()).toEqual(['This does not actually send a support request.']);
-    expect(present).toHaveBeenCalledTimes(1);
+    expect(toastCreate).not.toHaveBeenCalled();
   });
 
   it('confirms a sent message and clears the form', async () => {
     const wrapper = await mountSupport();
     await wrapper.find('textarea').setValue('The schedule is great!');
 
-    await wrapper.find('form').trigger('submit');
-    await flushPromises();
+    await submit(wrapper);
 
-    expect(toastMessages()).toContain('Your support request has been sent.');
+    expect(toastMessages()).toEqual(['Your message was not sent. This is a demo.']);
+    expect(present).toHaveBeenCalledTimes(1);
     expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('');
+    expect(toastDismiss).not.toHaveBeenCalled();
   });
 
-  it('closes the notice before showing the confirmation', async () => {
+  it('closes a confirmation that is still open before showing the next', async () => {
     const wrapper = await mountSupport();
-    expect(toastDismiss).not.toHaveBeenCalled();
-    await wrapper.find('textarea').setValue('The schedule is great!');
+    toastGetTop.mockResolvedValue({});
+    await wrapper.find('textarea').setValue('So is the map!');
 
-    await wrapper.find('form').trigger('submit');
-    await flushPromises();
+    await submit(wrapper);
 
     expect(toastDismiss).toHaveBeenCalledTimes(1);
-    expect(toastDismiss.mock.invocationCallOrder[0]).toBeLessThan(toastCreate.mock.invocationCallOrder[1]);
-    expect(toastMessages()).toEqual([
-      'This does not actually send a support request.',
-      'Your support request has been sent.',
-    ]);
-  });
-
-  it('confirms a sent message when the notice has already closed', async () => {
-    const wrapper = await mountSupport();
-    // Ionic rejects the dismiss when no toast is open.
-    toastDismiss.mockRejectedValue('overlay does not exist');
-    await wrapper.find('textarea').setValue('The schedule is great!');
-
-    await wrapper.find('form').trigger('submit');
-    await flushPromises();
-
-    expect(toastMessages()).toContain('Your support request has been sent.');
-    expect(present).toHaveBeenCalledTimes(2);
+    expect(toastDismiss.mock.invocationCallOrder[0]).toBeLessThan(toastCreate.mock.invocationCallOrder[0]);
+    expect(toastMessages()).toEqual(['Your message was not sent. This is a demo.']);
   });
 
   it('does not send an empty message and shows the required error', async () => {
     const wrapper = await mountSupport();
     expect(showsError(wrapper)).toBe(false);
 
-    await wrapper.find('form').trigger('submit');
-    await flushPromises();
+    await submit(wrapper);
 
-    expect(toastMessages()).not.toContain('Your support request has been sent.');
+    expect(toastCreate).not.toHaveBeenCalled();
     expect(showsError(wrapper)).toBe(true);
     expect(wrapper.find('textarea').attributes('error-text')).toBe('Support message is required');
   });
@@ -133,8 +127,16 @@ describe('Support', () => {
     await wrapper.find('textarea').setValue('The schedule is great!');
     await wrapper.find('textarea').trigger('blur');
 
-    await wrapper.find('form').trigger('submit');
-    await flushPromises();
+    await submit(wrapper);
+
+    expect(showsError(wrapper)).toBe(false);
+  });
+
+  it('clears the required error as soon as a message is typed', async () => {
+    const wrapper = await mountSupport();
+    await submit(wrapper);
+
+    await wrapper.find('textarea').setValue('H');
 
     expect(showsError(wrapper)).toBe(false);
   });
@@ -175,5 +177,81 @@ describe('Support', () => {
 
     expect(await leave()).toBe(true);
     expect(alertCreate).toHaveBeenCalledTimes(1);
+  });
+
+  describe('on iOS', () => {
+    beforeEach(() => {
+      mode.current = 'ios';
+    });
+
+    it('turns the hint under the message into the required message when sent empty', async () => {
+      const wrapper = await mountSupport();
+      expect(hint(wrapper).text()).toBe('Ask a question or tell us what went wrong');
+      expect(hint(wrapper).classes()).not.toContain('form-hint-error');
+
+      await submit(wrapper);
+
+      expect(hint(wrapper).text()).toBe('Support message is required');
+      expect(hint(wrapper).classes()).toContain('form-hint-error');
+      // The Message label turns red along with it
+      expect(showsError(wrapper)).toBe(true);
+
+      await wrapper.find('textarea').setValue('H');
+
+      expect(hint(wrapper).text()).toBe('Ask a question or tell us what went wrong');
+      expect(showsError(wrapper)).toBe(false);
+    });
+  });
+
+  describe('when the keyboard opens', () => {
+    // Lays out the page: a logo at 16-60, the heading at 76 and the message at 150-370 in a 330px tall scroll area
+    const layOut = (wrapper: ReturnType<typeof mount>) => {
+      const box = (top: number, bottom: number) => () => ({ top, bottom }) as DOMRect;
+      const scrollEl = { scrollTop: 0, clientHeight: 330, scrollTo: vi.fn(), getBoundingClientRect: box(0, 330) };
+      (wrapper.find('ion-content').element as HTMLIonContentElement).getScrollElement = () =>
+        Promise.resolve(scrollEl as unknown as HTMLElement);
+      wrapper.find('.form-logo').element.getBoundingClientRect = box(16, 60);
+      wrapper.find('.form-header h1').element.getBoundingClientRect = box(76, 104);
+      wrapper.find('textarea').element.getBoundingClientRect = box(150, 370);
+      return scrollEl;
+    };
+
+    const keyboardOpens = async () => {
+      window.dispatchEvent(new Event('ionKeyboardDidShow'));
+      await flushPromises();
+    };
+
+    it('starts the page at the heading instead of cutting off the logo', async () => {
+      const wrapper = mount(Support, { attachTo: document.body });
+      await flushPromises();
+      const scrollEl = layOut(wrapper);
+      (wrapper.find('textarea').element as HTMLTextAreaElement).focus();
+
+      await keyboardOpens();
+
+      expect(scrollEl.scrollTo).toHaveBeenCalledWith({ top: 68, behavior: 'smooth' });
+    });
+
+    it('leaves the page alone when the message is not focused', async () => {
+      const wrapper = mount(Support, { attachTo: document.body });
+      await flushPromises();
+      const scrollEl = layOut(wrapper);
+
+      await keyboardOpens();
+
+      expect(scrollEl.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('leaves iOS alone', async () => {
+      mode.current = 'ios';
+      const wrapper = mount(Support, { attachTo: document.body });
+      await flushPromises();
+      const scrollEl = layOut(wrapper);
+      (wrapper.find('textarea').element as HTMLTextAreaElement).focus();
+
+      await keyboardOpens();
+
+      expect(scrollEl.scrollTo).not.toHaveBeenCalled();
+    });
   });
 });

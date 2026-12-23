@@ -12,13 +12,14 @@
 
 <script lang="ts">
 import { IonApp, IonSplitPane, IonRouterOutlet } from '@ionic/vue';
-import { defineComponent, onMounted, computed, watch } from 'vue';
+import { defineComponent, onMounted, onUnmounted, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import Menu from './components/Menu.vue';
 
 import { useSystemDarkMode } from '@/composables/useSystemDarkMode';
 import { useStore } from '@/store';
+import { revealFocusedField } from '@/util/revealFocusedField';
 
 export default defineComponent({
   name: 'App',
@@ -44,6 +45,16 @@ export default defineComponent({
 
     watch(dark, (isDark) => document.documentElement.classList.toggle('ion-palette-dark', isDark), {
       immediate: true,
+    });
+
+    // The keyboard opening, or switching to a taller one for a password, resizes the app
+    onMounted(() => {
+      window.addEventListener('ionKeyboardDidShow', revealFocusedField);
+      window.addEventListener('resize', revealFocusedField);
+    });
+    onUnmounted(() => {
+      window.removeEventListener('ionKeyboardDidShow', revealFocusedField);
+      window.removeEventListener('resize', revealFocusedField);
     });
 
     onMounted(async () => {
