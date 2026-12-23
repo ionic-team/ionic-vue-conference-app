@@ -7,6 +7,7 @@ import { createTestStore } from './createTestStore';
 
 import type { StoreState } from '@/store';
 import type { Session } from '@/store/modules/sessions';
+import { GENERAL_FILTER } from '@/store/modules/sessions';
 
 const session = (overrides: Partial<Session>): Session => ({
   id: 1,
@@ -16,18 +17,18 @@ const session = (overrides: Partial<Session>): Session => ({
   location: 'Hall 1',
   description: '',
   speakerIds: [],
-  tracks: ['Ionic'],
-  selectedTrackFilters: [],
+  categories: ['Ionic'],
+  selectedCategoryFilters: [],
   date: '2047-05-15',
   groupTime: '2047-05-15T08:00:00-05:00',
   ...overrides,
 });
 
 const sessions: Session[] = [
-  session({ id: 1, name: 'Breakfast', tracks: ['Food'] }),
-  session({ id: 2, name: 'Getting Started with Ionic', tracks: ['Ionic'] }),
-  session({ id: 3, name: 'Ionic Tooling', tracks: ['Tooling'] }),
-  session({ id: 4, name: 'Migrating to Vue', tracks: ['Ionic', 'Vue'] }),
+  session({ id: 1, name: 'Breakfast', categories: ['Community'] }),
+  session({ id: 2, name: 'Getting Started with Ionic', categories: ['Ionic'] }),
+  session({ id: 3, name: 'Ionic Tooling', categories: ['Tooling'] }),
+  session({ id: 4, name: 'Migrating to Vue', categories: ['Ionic', 'Vue'] }),
 ];
 
 const names = (list: Session[]) => list.map((s) => s.name);
@@ -47,10 +48,10 @@ afterEach(() => {
 describe('sessions getters', () => {
   beforeEach(() => {
     store.commit('updateSessions', sessions);
-    store.commit('updateTrackFilters', ['Food', 'Ionic', 'Tooling', 'Vue']);
+    store.commit('updateCategoryFilters', ['Community', 'Ionic', 'Tooling', 'Vue']);
   });
 
-  it('lists every session when all tracks are included and there is no search', () => {
+  it('lists every session when all categories are included and there is no search', () => {
     expect(names(store.getters.allFiltered)).toEqual(names(sessions));
   });
 
@@ -73,36 +74,60 @@ describe('sessions getters', () => {
     expect(store.getters.allFiltered).toHaveLength(sessions.length);
   });
 
-  it('hides the sessions of an excluded track', () => {
-    store.commit('removeTrackFilter', 'Food');
+  it('hides the sessions of an excluded category', () => {
+    store.commit('removeCategoryFilter', 'Community');
 
     expect(names(store.getters.allFiltered)).not.toContain('Breakfast');
     expect(store.getters.allFiltered).toHaveLength(3);
   });
 
-  it('hides a session when any one of its tracks is excluded', () => {
-    store.commit('removeTrackFilter', 'Vue');
+  it('hides a session when any one of its categories is excluded', () => {
+    store.commit('removeCategoryFilter', 'Vue');
 
     expect(names(store.getters.allFiltered)).not.toContain('Migrating to Vue');
   });
 
-  it('shows the sessions of a track again when it is included', () => {
-    store.commit('removeTrackFilter', 'Food');
-    store.commit('addTrackFilter', 'Food');
+  it('shows the sessions of a category again when it is included', () => {
+    store.commit('removeCategoryFilter', 'Community');
+    store.commit('addCategoryFilter', 'Community');
 
     expect(names(store.getters.allFiltered)).toContain('Breakfast');
   });
 
-  it('shows no sessions when every track is excluded', () => {
-    store.commit('updateTrackFilters', []);
+  it('shows no sessions, general events included, when every category is excluded', () => {
+    store.commit('updateSessions', [...sessions, session({ id: 5, name: 'Registration', categories: [] })]);
+    store.commit('updateFavoriteFilter', [1, 5]);
+    store.commit('updateCategoryFilters', []);
 
     expect(store.getters.allFiltered).toEqual([]);
     expect(store.getters.favoritesFiltered).toEqual([]);
   });
 
-  it('combines the search with the track filters', () => {
+  it('shows general events with no category only while General is included', () => {
+    store.commit('updateSessions', [...sessions, session({ id: 5, name: 'Registration', categories: [] })]);
+
+    expect(names(store.getters.allFiltered)).not.toContain('Registration');
+
+    store.commit('addCategoryFilter', GENERAL_FILTER);
+    expect(names(store.getters.allFiltered)).toContain('Registration');
+
+    store.commit('updateCategoryFilters', [GENERAL_FILTER]);
+    expect(names(store.getters.allFiltered)).toEqual(['Registration']);
+  });
+
+  it('applies the General filter to favorite general events too', () => {
+    store.commit('updateSessions', [...sessions, session({ id: 5, name: 'Registration', categories: [] })]);
+    store.commit('updateFavoriteFilter', [1, 5]);
+
+    expect(names(store.getters.favoritesFiltered)).toEqual(['Breakfast']);
+
+    store.commit('addCategoryFilter', GENERAL_FILTER);
+    expect(names(store.getters.favoritesFiltered)).toEqual(['Breakfast', 'Registration']);
+  });
+
+  it('combines the search with the category filters', () => {
     store.commit('setSearchText', 'ionic');
-    store.commit('removeTrackFilter', 'Tooling');
+    store.commit('removeCategoryFilter', 'Tooling');
 
     expect(names(store.getters.allFiltered)).toEqual(['Getting Started with Ionic']);
   });
@@ -116,23 +141,23 @@ describe('sessions getters', () => {
     expect(names(store.getters.favoritesFiltered)).toEqual(['Breakfast', 'Ionic Tooling']);
   });
 
-  it('applies the search and track filters to favorites too', () => {
+  it('applies the search and category filters to favorites too', () => {
     store.commit('updateFavoriteFilter', [1, 2, 3]);
     store.commit('setSearchText', 'ionic');
-    store.commit('removeTrackFilter', 'Tooling');
+    store.commit('removeCategoryFilter', 'Tooling');
 
     expect(names(store.getters.favoritesFiltered)).toEqual(['Getting Started with Ionic']);
   });
 
-  it('lists the tracks used by the sessions once, sorted', () => {
-    expect(store.getters.allTracks).toEqual(['Food', 'Ionic', 'Tooling', 'Vue']);
+  it('lists the categories used by the sessions once, sorted', () => {
+    expect(store.getters.allCategories).toEqual(['Community', 'Ionic', 'Tooling', 'Vue']);
   });
 
-  it('sorts the tracks shown in the filter by name', () => {
-    store.commit('setTracks', conferenceData.tracks);
+  it('sorts the categories shown in the filter by name', () => {
+    store.commit('setCategories', conferenceData.categories);
 
-    expect(store.getters.allTracksFilter.map((t: { name: string }) => t.name)).toEqual([
-      'Food',
+    expect(store.getters.allCategoriesFilter.map((t: { name: string }) => t.name)).toEqual([
+      'Community',
       'Ionic',
       'Tooling',
       'Vue',
@@ -175,14 +200,14 @@ describe('sessions mutations', () => {
     expect(store.state.sessions.favoriteSessions).toEqual([]);
   });
 
-  it('adds a track filter only once and removes it', () => {
-    store.commit('addTrackFilter', 'Ionic');
-    store.commit('addTrackFilter', 'Ionic');
-    store.commit('addTrackFilter', 'Vue');
-    expect(store.state.sessions.trackFilters).toEqual(['Ionic', 'Vue']);
+  it('adds a category filter only once and removes it', () => {
+    store.commit('addCategoryFilter', 'Ionic');
+    store.commit('addCategoryFilter', 'Ionic');
+    store.commit('addCategoryFilter', 'Vue');
+    expect(store.state.sessions.categoryFilters).toEqual(['Ionic', 'Vue']);
 
-    store.commit('removeTrackFilter', 'Ionic');
-    expect(store.state.sessions.trackFilters).toEqual(['Vue']);
+    store.commit('removeCategoryFilter', 'Ionic');
+    expect(store.state.sessions.categoryFilters).toEqual(['Vue']);
   });
 });
 
@@ -204,8 +229,8 @@ describe('sessions actions', () => {
       location: 'Hall 2',
       description: 'Mobile devices and browsers are now advanced enough...',
       speakerIds: [1],
-      tracks: ['Ionic'],
-      selectedTrackFilters: [],
+      categories: ['Ionic'],
+      selectedCategoryFilters: [],
       date: '2047-05-15',
       groupTime: '2047-05-15T09:15:00-05:00',
     });
@@ -216,7 +241,9 @@ describe('sessions actions', () => {
 
     await store.dispatch('loadSessionData');
 
-    const keynote = store.state.sessions.sessions.find((s) => s.name === 'Keynote: The Future of Ionic')!;
+    const keynote = store.state.sessions.sessions.find(
+      (s) => s.name === "Keynote: What's Next for Cross-Platform Development",
+    )!;
     expect(keynote.id).toBe(6);
     expect(keynote.date).toBe('2047-05-16');
     expect(keynote.speakerIds).toEqual([2]);
@@ -233,18 +260,18 @@ describe('sessions actions', () => {
     expect(byId(1).description).toBe('');
   });
 
-  it('includes every track on the first load only', async () => {
+  it('includes every category on the first load only', async () => {
     stubFetch();
 
     await store.dispatch('loadSessionData');
 
-    expect(store.state.sessions.trackFilters).toEqual(['Food', 'Ionic', 'Tooling', 'Vue']);
+    expect(store.state.sessions.categoryFilters).toEqual([GENERAL_FILTER, 'Community', 'Ionic', 'Tooling', 'Vue']);
     expect(store.state.sessions.isFirstLoad).toBe(false);
 
-    store.commit('removeTrackFilter', 'Food');
+    store.commit('removeCategoryFilter', 'Community');
     await store.dispatch('loadSessionData');
 
-    expect(store.state.sessions.trackFilters).toEqual(['Ionic', 'Tooling', 'Vue']);
+    expect(store.state.sessions.categoryFilters).toEqual([GENERAL_FILTER, 'Ionic', 'Tooling', 'Vue']);
   });
 
   it('keeps the current sessions when loading fails', async () => {
@@ -257,34 +284,34 @@ describe('sessions actions', () => {
     expect(console.error).toHaveBeenCalledWith('Error loading session data:', expect.any(Error));
   });
 
-  it('loads the tracks for the filter', async () => {
+  it('loads the categories for the filter', async () => {
     stubFetch();
 
-    await store.dispatch('fetchTracks');
+    await store.dispatch('fetchCategories');
 
-    expect(store.state.sessions.tracks).toEqual(conferenceData.tracks);
+    expect(store.state.sessions.categories).toEqual(conferenceData.categories);
   });
 
-  it('keeps the tracks when loading them fails', async () => {
+  it('keeps the categories when loading them fails', async () => {
     stubFetch({}, false);
 
-    await store.dispatch('fetchTracks');
+    await store.dispatch('fetchCategories');
 
-    expect(store.state.sessions.tracks).toEqual([]);
-    expect(console.error).toHaveBeenCalledWith('Error loading tracks data:', expect.any(Error));
+    expect(store.state.sessions.categories).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith('Error loading categories data:', expect.any(Error));
   });
 
-  it('updates the search, track filters and favorites', async () => {
+  it('updates the search, category filters and favorites', async () => {
     await store.dispatch('setSearchText', 'vue');
-    await store.dispatch('updateTrackFilters', ['Vue']);
-    await store.dispatch('addTrackFilter', 'Ionic');
-    await store.dispatch('removeTrackFilter', 'Vue');
+    await store.dispatch('updateCategoryFilters', ['Vue']);
+    await store.dispatch('addCategoryFilter', 'Ionic');
+    await store.dispatch('removeCategoryFilter', 'Vue');
     await store.dispatch('addFavorite', 4);
     await store.dispatch('addFavorite', 5);
     await store.dispatch('removeFavorite', 4);
 
     expect(store.state.sessions.searchText).toBe('vue');
-    expect(store.state.sessions.trackFilters).toEqual(['Ionic']);
+    expect(store.state.sessions.categoryFilters).toEqual(['Ionic']);
     expect(store.state.sessions.favoriteSessions).toEqual([5]);
 
     await store.dispatch('updateFavoriteFilter', [1, 2]);

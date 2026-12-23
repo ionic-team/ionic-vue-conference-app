@@ -61,7 +61,7 @@ export default defineComponent({
       store.dispatch('loadSettings');
       store.dispatch('loadSessionData');
       store.dispatch('loadSpeakerData');
-      await store.dispatch('fetchTracks');
+      await store.dispatch('fetchCategories');
     });
 
     return {
