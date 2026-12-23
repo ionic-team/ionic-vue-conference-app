@@ -60,20 +60,20 @@ test.describe('Session detail', () => {
     await expect(page).toHaveURL(/\/tabs\/schedule\/session\/6$/);
     const content = sessionPage(page, 'Getting Started with Ionic').locator('ion-content');
     await expect(content.locator('.category-chip')).toHaveText(['Ionic']);
-    await expect(content).toContainText('Tuesday, October 12');
+    await expect(content).toContainText('Monday, October 14');
     await expect(content).toContainText('10:00 am – 10:45 am');
     await expect(content).toContainText('Lecture Hall');
   });
 
-  test('shows the Tuesday design session from 9:30 to 9:55 am as a 25-minute session', async ({ page }) => {
+  test('shows the Monday design session from 9:30 to 9:55 am as a 25-minute session', async ({ page }) => {
     const name = 'Designing Cross-Platform Experiences That Feel Native';
     await openSession(page, name);
 
     await expect(page).toHaveURL(/\/tabs\/schedule\/session\/75$/);
     const content = sessionPage(page, name).locator('ion-content');
     await expect(content.locator('.category-chip')).toHaveText(['Design']);
-    await expect(content.locator('.date-tile')).toHaveText(/Oct\s*12/);
-    await expect(content.locator('.session-date')).toHaveText('Tuesday, October 12');
+    await expect(content.locator('.date-tile')).toHaveText(/Oct\s*14/);
+    await expect(content.locator('.session-date')).toHaveText('Monday, October 14');
     await expect(content.locator('.session-time')).toHaveText('9:30 am – 9:55 am');
     await expect(content.locator('.session-duration')).toHaveText('25-minute session');
     await expect(content.locator('.session-location')).toHaveText('Hall of Ideas F');
@@ -84,7 +84,7 @@ test.describe('Session detail', () => {
     await openSession(page, 'Lunch');
 
     const content = sessionPage(page, 'Lunch').locator('ion-content');
-    await expect(content).toContainText('Tuesday, October 12');
+    await expect(content).toContainText('Monday, October 14');
     await expect(content.locator('.event-badge')).toHaveText(['Food & Drink']);
     await expect(content.locator('.category-chip')).toHaveCount(0);
   });
@@ -109,12 +109,12 @@ test.describe('Session detail', () => {
   });
 
   test('shows the day of a session on a later day', async ({ page }) => {
-    await selectDay(page, 'Wednesday, October 13');
+    await selectDay(page, 'Tuesday, October 15');
     await openSession(page, "Keynote: What's Next for Cross-Platform Development");
 
     await expect(page).toHaveURL(/\/tabs\/schedule\/session\/27$/);
     const content = sessionPage(page, "Keynote: What's Next for Cross-Platform Development").locator('ion-content');
-    await expect(content).toContainText('Wednesday, October 13');
+    await expect(content).toContainText('Tuesday, October 15');
     await expect(content).toContainText('9:00 am – 10:00 am');
   });
 

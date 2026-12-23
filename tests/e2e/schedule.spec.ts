@@ -158,15 +158,15 @@ test.describe('Schedule', () => {
 
   test('the day row lists each day and starts on the first day', async ({ page }) => {
     const dayButtons = visible(page.locator('ion-segment-button'));
-    await expect(dayButtons.locator('.day-weekday')).toHaveText(['Tue', 'Wed', 'Thu']);
-    await expect(dayButtons.locator('.day-number')).toHaveText(['12', '13', '14']);
-    await expect(dayTab(page, 'Tuesday, October 12')).toHaveAttribute('aria-selected', 'true');
-    await expect(dayTab(page, 'Wednesday, October 13')).toHaveAttribute('aria-selected', 'false');
-    await expect(dayTab(page, 'Thursday, October 14')).toHaveAttribute('aria-selected', 'false');
+    await expect(dayButtons.locator('.day-weekday')).toHaveText(['Mon', 'Tue', 'Wed']);
+    await expect(dayButtons.locator('.day-number')).toHaveText(['14', '15', '16']);
+    await expect(dayTab(page, 'Monday, October 14')).toHaveAttribute('aria-selected', 'true');
+    await expect(dayTab(page, 'Tuesday, October 15')).toHaveAttribute('aria-selected', 'false');
+    await expect(dayTab(page, 'Wednesday, October 16')).toHaveAttribute('aria-selected', 'false');
   });
 
   test('selecting a day shows the sessions of that day', async ({ page }) => {
-    await selectDay(page, 'Wednesday, October 13');
+    await selectDay(page, 'Tuesday, October 15');
 
     await expect(sessionLink(page, "Keynote: What's Next for Cross-Platform Development")).toBeVisible();
     await expect(sessionItem(page, "Keynote: What's Next for Cross-Platform Development")).toContainText(
@@ -176,11 +176,11 @@ test.describe('Schedule', () => {
     await expect(visible(page.locator('ion-item-divider')).first()).toHaveText('8:00 am');
     await expect(visible(page.locator('ion-item-sliding'))).toHaveCount(22);
 
-    await selectDay(page, 'Thursday, October 14');
+    await selectDay(page, 'Wednesday, October 16');
 
     await expect(visible(page.locator('ion-item-sliding'))).toHaveCount(27);
 
-    await selectDay(page, 'Tuesday, October 12');
+    await selectDay(page, 'Monday, October 14');
 
     await expect(sessionLink(page, 'Getting Started with Ionic')).toBeVisible();
     await expect(sessionLink(page, "Keynote: What's Next for Cross-Platform Development")).toBeHidden();
@@ -198,7 +198,7 @@ test.describe('Schedule', () => {
       );
     await expect.poll(scrollTop).toBeGreaterThan(0);
 
-    await selectDay(page, 'Thursday, October 14');
+    await selectDay(page, 'Wednesday, October 16');
 
     await expect.poll(scrollTop).toBe(0);
   });
@@ -546,7 +546,7 @@ test.describe('Schedule', () => {
   });
 
   test('search and the category filter combine', async ({ page }) => {
-    await selectDay(page, 'Thursday, October 14');
+    await selectDay(page, 'Wednesday, October 16');
     await button(page, 'Filter').click();
     const modal = page.locator('ion-modal');
     await modal.getByRole('checkbox', { name: 'Ionic' }).click();

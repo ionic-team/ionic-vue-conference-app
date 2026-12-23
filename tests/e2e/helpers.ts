@@ -27,7 +27,7 @@ export const sessionItem = (page: Page, name: string): Locator =>
     has: page.getByRole('heading', { name, exact: true }),
   });
 
-/* A day's tab in the schedule's day row, by its full name such as "Wednesday, October 13". */
+/* A day's tab in the schedule's day row, by its full name such as "Tuesday, October 15". */
 export const dayTab = (page: Page, day: string): Locator => visible(page.getByRole('tab', { name: day, exact: true }));
 
 /* Shows the sessions of a day by picking it in the day row. */

@@ -54,7 +54,7 @@ const GENERAL_EVENTS = [
 ];
 const EVENT_TYPES = ['Registration', 'Food & Drink', 'Break', 'Conference Event', 'Social Event'];
 
-// An ISO 8601 date time with seconds and a UTC offset, e.g. 2027-10-12T07:30:00-05:00
+// An ISO 8601 date time with seconds and a UTC offset, e.g. 2047-10-14T07:30:00-05:00
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
 
 describe('conference data', () => {
@@ -62,7 +62,7 @@ describe('conference data', () => {
     // The conference data is shared, so this fingerprint changes whenever the data does.
     // Review the new data, then update the hash.
     const hash = createHash('sha256').update(raw).digest('hex');
-    expect(hash).toBe('2592e0fec0eaab22b1722a8d78f94dfab8d5720f5318ca6bab689c7b44860621');
+    expect(hash).toBe('b8d576d6ae06e7e8152279393b3b28cf716959efc431b216f82ab33ea36e583f');
   });
 
   it('lists the known categories by name only', () => {
@@ -70,26 +70,26 @@ describe('conference data', () => {
   });
 
   it('has three days with the expected number of sessions', () => {
-    expect(data.schedule.map((day) => day.date)).toEqual(['2027-10-12', '2027-10-13', '2027-10-14']);
+    expect(data.schedule.map((day) => day.date)).toEqual(['2047-10-14', '2047-10-15', '2047-10-16']);
     expect(data.schedule.map((day) => day.groups.flatMap((group) => group.sessions).length)).toEqual([23, 22, 27]);
   });
 
-  it('schedules the Tuesday design session from 9:30 to 9:55 am', () => {
+  it('schedules the Monday design session from 9:30 to 9:55 am', () => {
     expect(sessionsWithDay.find(({ session }) => session.id === '75')).toEqual({
-      date: '2027-10-12',
-      groupTime: '2027-10-12T09:30:00-05:00',
+      date: '2047-10-14',
+      groupTime: '2047-10-14T09:30:00-05:00',
       session: expect.objectContaining({
         name: 'Designing Cross-Platform Experiences That Feel Native',
         location: 'Hall of Ideas F',
-        timeStart: '2027-10-12T09:30:00-05:00',
-        timeEnd: '2027-10-12T09:55:00-05:00',
+        timeStart: '2047-10-14T09:30:00-05:00',
+        timeEnd: '2047-10-14T09:55:00-05:00',
         categories: ['Design'],
         speakerNames: ['Gino Giraffe'],
       }),
     });
     // The design session took the place of the morning coffee break.
     expect(sessions.find((session) => session.id === '5')).toBeUndefined();
-    expect(sessionsWithDay.filter(({ session }) => session.timeStart === '2027-10-12T09:30:00-05:00')).toHaveLength(1);
+    expect(sessionsWithDay.filter(({ session }) => session.timeStart === '2047-10-14T09:30:00-05:00')).toHaveLength(1);
   });
 
   it('uses categories and event types rather than the old tracks and category fields', () => {

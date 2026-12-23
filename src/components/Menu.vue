@@ -157,7 +157,7 @@ const loggedIn = computed(() => store.state.user.isAuthenticated);
 const username = computed(() => store.state.user.userName);
 const picture = computed(() => avatarUrl(username.value ?? '', store.state.user.pictureLocation));
 
-// The first and last conference days, for example "October 12–14, 2027"
+// The first and last conference days, for example "October 14–16, 2047"
 const conferenceDates = computed(() => {
   const days: string[] = (store.state.sessions.schedule ?? []).map((day: { date: string }) => day.date);
   return days.length ? formatDayRange(days[0], days[days.length - 1]) : '';
