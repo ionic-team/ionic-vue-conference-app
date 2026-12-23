@@ -25,7 +25,9 @@
         }}</span>
         <p>{{ session.description }}</p>
         <ion-text color="medium">
-          {{ session.timeStart }} &ndash; {{ session.timeEnd }}
+          {{ formatDate(session.timeStart, timeZone) }}
+          <br />
+          {{ formatTime(session.timeStart, timeZone) }} &ndash; {{ formatTime(session.timeEnd, timeZone) }}
           <br />
           {{ session.location }}
         </ion-text>
@@ -164,12 +166,14 @@ import { useRoute } from 'vue-router';
 
 import { useStore } from '@/store';
 import type { Session } from '@/store/modules/sessions';
+import { formatDate, formatTime } from '@/util/scheduleTime';
 
 const route = useRoute();
 const store = useStore();
 const defaultHref = '/tabs/schedule';
 
 const session = ref<Session>();
+const timeZone = computed(() => store.state.sessions.timeZone);
 const isFavorite = computed(() => {
   if (!session.value) return false;
   return store.state.sessions.favoriteSessions.includes(session.value.id);

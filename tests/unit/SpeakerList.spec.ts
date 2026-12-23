@@ -82,7 +82,7 @@ describe('SpeakerList', () => {
       card(wrapper, 'Ellie Elephant')
         .findAll('h3')
         .map((h3) => h3.text()),
-    ).toEqual(['University of Ionic', 'About Ellie Elephant']);
+    ).toEqual(['University of Ionic', 'Keynote: The Future of Ionic', 'About Ellie Elephant']);
   });
 
   it('opens a speaker and one of their sessions', async () => {

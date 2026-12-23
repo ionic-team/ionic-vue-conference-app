@@ -3,11 +3,13 @@ import { expect, test } from '@playwright/test';
 
 import {
   button,
+  dayTab,
   isIos,
   openSchedule,
   openSearch,
   sessionItem,
   sessionLink,
+  selectDay,
   showFavoritesOnly,
   swipeOpen,
   visible,
@@ -47,6 +49,43 @@ test.describe('Schedule', () => {
       'Ionic Tooling',
     ]);
     await expect(sessionItem(page, 'Getting Started with Ionic')).toContainText('9:30 am — 9:45 am: Hall 2');
+  });
+
+  test('the day row lists each day and starts on the first day', async ({ page }) => {
+    await expect(visible(page.locator('ion-segment-button'))).toHaveText(['Wed 15', 'Thu 16', 'Fri 17']);
+    await expect(dayTab(page, 'Wednesday, May 15')).toHaveAttribute('aria-selected', 'true');
+    await expect(dayTab(page, 'Thursday, May 16')).toHaveAttribute('aria-selected', 'false');
+    await expect(dayTab(page, 'Friday, May 17')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  test('selecting a day shows the sessions of that day', async ({ page }) => {
+    await selectDay(page, 'Thursday, May 16');
+
+    await expect(sessionLink(page, 'Keynote: The Future of Ionic')).toBeVisible();
+    await expect(sessionItem(page, 'Keynote: The Future of Ionic')).toContainText('9:00 am — 9:45 am');
+    await expect(sessionLink(page, 'Getting Started with Ionic')).toBeHidden();
+    await expect(visible(page.locator('ion-item-divider')).first()).toHaveText('8:00 am');
+
+    await selectDay(page, 'Wednesday, May 15');
+
+    await expect(sessionLink(page, 'Getting Started with Ionic')).toBeVisible();
+    await expect(sessionLink(page, 'Keynote: The Future of Ionic')).toBeHidden();
+  });
+
+  test('selecting a day scrolls back to the top', async ({ page }) => {
+    test.skip(await isIos(page), 'The iOS day row scrolls away with the large title');
+    await sessionLink(page, 'Lunch').scrollIntoViewIfNeeded();
+    const content = visible(page.locator('ion-content'));
+    const scrollTop = () =>
+      content.evaluate(
+        async (el) =>
+          (await (el as HTMLElement & { getScrollElement: () => Promise<HTMLElement> }).getScrollElement()).scrollTop,
+      );
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+
+    await selectDay(page, 'Friday, May 17');
+
+    await expect.poll(scrollTop).toBe(0);
   });
 
   test('filters the sessions by name and restores them when the search is cleared', async ({ page }) => {
