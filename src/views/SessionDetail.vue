@@ -27,7 +27,8 @@
         <ion-text color="medium">
           {{ formatDate(session.timeStart, timeZone) }}
           <br />
-          {{ formatTime(session.timeStart, timeZone) }} &ndash; {{ formatTime(session.timeEnd, timeZone) }}
+          {{ formatTime(session.timeStart, timeZone, hour24) }} &ndash;
+          {{ formatTime(session.timeEnd, timeZone, hour24) }}
           <br />
           {{ session.location }}
         </ion-text>
@@ -173,7 +174,9 @@ const store = useStore();
 const defaultHref = '/tabs/schedule';
 
 const session = ref<Session>();
-const timeZone = computed(() => store.state.sessions.timeZone);
+// The conference time zone, or the device time zone when the setting to use the conference one is off.
+const timeZone = computed<string>(() => store.getters.scheduleTimeZone);
+const hour24 = computed<boolean>(() => store.getters.hour24);
 const isFavorite = computed(() => {
   if (!session.value) return false;
   return store.state.sessions.favoriteSessions.includes(session.value.id);

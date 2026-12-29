@@ -47,7 +47,7 @@ export default defineComponent({
     });
 
     onMounted(async () => {
-      store.dispatch('loadAppearance');
+      store.dispatch('loadSettings');
       store.dispatch('loadSessionData');
       store.dispatch('loadSpeakerData');
       await store.dispatch('fetchTracks');

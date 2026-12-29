@@ -91,14 +91,19 @@
           </ion-menu-toggle>
         </template>
       </ion-list>
-      <ion-list class="appearance-list" lines="none">
-        <ion-list-header id="appearance-header"> Appearance </ion-list-header>
-        <ion-radio-group v-model="appearance" aria-labelledby="appearance-header">
-          <ion-item v-for="choice in appearances" :key="choice.value">
-            <ion-icon slot="start" :icon="choice.icon"></ion-icon>
-            <ion-radio :value="choice.value" justify="space-between" mode="ios">{{ choice.label }}</ion-radio>
+      <ion-list lines="none">
+        <ion-menu-toggle :auto-hide="false" :key="'/settings|' + currentPath">
+          <ion-item
+            button
+            :detail="false"
+            router-direction="root"
+            router-link="/settings"
+            :class="{ selected: isSelected('/settings') }"
+          >
+            <ion-icon slot="start" :icon="ionIcons.settingsOutline"></ion-icon>
+            <ion-label> Settings </ion-label>
           </ion-item>
-        </ion-radio-group>
+        </ion-menu-toggle>
       </ion-list>
       <ion-list lines="none">
         <ion-list-header> Tutorial </ion-list-header>
@@ -130,8 +135,6 @@ import {
   IonMenuToggle,
   IonTitle,
   IonToolbar,
-  IonRadio,
-  IonRadioGroup,
 } from '@ionic/vue';
 import * as ionIcons from 'ionicons/icons';
 import { calendarOutline, peopleOutline, mapOutline, informationCircleOutline } from 'ionicons/icons';
@@ -139,7 +142,6 @@ import { computed, defineComponent } from 'vue';
 
 import router from '@/router';
 import { useStore } from '@/store';
-import type { Appearance } from '@/store/modules/appearance';
 
 export default defineComponent({
   name: 'Menu',
@@ -157,8 +159,6 @@ export default defineComponent({
     IonMenuToggle,
     IonTitle,
     IonToolbar,
-    IonRadio,
-    IonRadioGroup,
   },
   setup() {
     const store = useStore();
@@ -168,16 +168,6 @@ export default defineComponent({
     const isSelected = (path: string) => {
       return currentPath.value.startsWith(path);
     };
-
-    const appearances: { value: Appearance; label: string; icon: string }[] = [
-      { value: 'system', label: 'System', icon: ionIcons.contrastOutline },
-      { value: 'light', label: 'Light', icon: ionIcons.sunnyOutline },
-      { value: 'dark', label: 'Dark', icon: ionIcons.moonOutline },
-    ];
-    const appearance = computed({
-      get: () => store.getters.appearance,
-      set: (appearance: Appearance) => store.dispatch('setAppearance', appearance),
-    });
 
     const openTutorial = async () => {
       const { value } = await Preferences.get({ key: 'ion_did_tutorial' });
@@ -199,8 +189,6 @@ export default defineComponent({
     };
 
     return {
-      appearances,
-      appearance,
       openTutorial,
       logout,
       loggedIn,
@@ -325,26 +313,5 @@ ion-menu.ios ion-item ion-icon {
 
 ion-menu.ios ion-item.selected ion-icon {
   color: var(--ion-color-primary);
-}
-
-ion-menu.md ion-list.appearance-list ion-list-header {
-  min-height: 40px;
-}
-
-ion-menu.md ion-list.appearance-list ion-item {
-  --min-height: 43px;
-}
-
-ion-menu.md ion-list.appearance-list ion-item ion-icon {
-  margin-top: 0;
-  margin-bottom: 0;
-}
-
-ion-menu.ios ion-list.appearance-list ion-list-header {
-  margin-bottom: 4px;
-}
-
-ion-menu.ios ion-list.appearance-list ion-item {
-  --min-height: 44px;
 }
 </style>

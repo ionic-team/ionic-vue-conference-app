@@ -14,13 +14,7 @@
         </ion-toolbar>
       </ion-header>
 
-      <div class="about-header">
-        <!-- Instead of loading an image each time the select changes, use opacity to transition them -->
-        <div class="about-image madison" :style="{ opacity: location === 'madison' ? '1' : '0' }"></div>
-        <div class="about-image austin" :style="{ opacity: location === 'austin' ? '1' : '0' }"></div>
-        <div class="about-image chicago" :style="{ opacity: location === 'chicago' ? '1' : '0' }"></div>
-        <div class="about-image seattle" :style="{ opacity: location === 'seattle' ? '1' : '0' }"></div>
-      </div>
+      <div class="about-header"></div>
 
       <div class="about-info">
         <h3 class="ion-padding-top ion-padding-start">About</h3>
@@ -36,13 +30,9 @@
         <h3 class="ion-padding-top ion-padding-start">Details</h3>
 
         <ion-list lines="none">
-          <ion-item>
-            <ion-select label="Location" v-model="location" :interfaceOptions="selectOptions">
-              <ion-select-option value="madison">Madison, WI</ion-select-option>
-              <ion-select-option value="austin">Austin, TX</ion-select-option>
-              <ion-select-option value="chicago">Chicago, IL</ion-select-option>
-              <ion-select-option value="seattle">Seattle, WA</ion-select-option>
-            </ion-select>
+          <ion-item router-link="/tabs/map">
+            <ion-label>Location</ion-label>
+            <ion-text slot="end">Madison, WI</ion-text>
           </ion-item>
           <ion-item :button="true" id="open-date-input">
             <ion-label>Dates</ion-label>
@@ -121,35 +111,12 @@ ion-toolbar ion-menu-button {
 }
 
 .about-header {
-  position: relative;
   width: 100%;
   height: 30%;
-}
-
-.about-header .about-image {
-  position: absolute;
-  inset: 0;
-  transition: opacity 500ms ease-in-out;
+  background-image: url('/assets/img/about/madison.jpg');
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
-  opacity: 0;
-}
-
-.about-header .madison {
-  background-image: url('/assets/img/about/madison.jpg');
-}
-
-.about-header .austin {
-  background-image: url('/assets/img/about/austin.jpg');
-}
-
-.about-header .chicago {
-  background-image: url('/assets/img/about/chicago.jpg');
-}
-
-.about-header .seattle {
-  background-image: url('/assets/img/about/seattle.jpg');
 }
 
 .about-info {
@@ -208,19 +175,16 @@ import {
   IonDatetime,
   IonItem,
   IonText,
-  IonSelect,
-  IonSelectOption,
   popoverController,
 } from '@ionic/vue';
 import { ellipsisHorizontal, ellipsisVertical } from 'ionicons/icons';
-import { ref, computed } from 'vue';
+import { computed } from 'vue';
 import { useStore } from 'vuex';
 
 import router from '@/router';
 import { formatDayRange } from '@/util/scheduleTime';
 
 const store = useStore();
-const location = ref('madison');
 // The conference days (YYYY-MM-DD), from the schedule.
 const conferenceDays = computed<string[]>(() =>
   (store.state.sessions.schedule ?? []).map((day: { date: string }) => day.date),
@@ -230,10 +194,6 @@ const conferenceDates = computed(() => {
   return days.length ? formatDayRange(days[0], days[days.length - 1]) : '';
 });
 const conferenceYear = computed(() => conferenceDays.value[0]?.slice(0, 4) ?? '');
-
-const selectOptions = {
-  header: 'Select a Location',
-};
 
 const close = async (url: string) => {
   const popover = await popoverController.getTop();

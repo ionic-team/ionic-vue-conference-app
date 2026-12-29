@@ -166,6 +166,15 @@ describe('sessions mutations', () => {
     expect(store.state.sessions.favoriteSessions).toEqual([]);
   });
 
+  it('clears every favorite', async () => {
+    store.commit('addFavorite', 2);
+    store.commit('addFavorite', 5);
+
+    await store.dispatch('clearFavorites');
+
+    expect(store.state.sessions.favoriteSessions).toEqual([]);
+  });
+
   it('adds a track filter only once and removes it', () => {
     store.commit('addTrackFilter', 'Ionic');
     store.commit('addTrackFilter', 'Ionic');

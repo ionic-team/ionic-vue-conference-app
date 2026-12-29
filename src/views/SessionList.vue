@@ -75,7 +75,7 @@
       <ion-list v-show="allGroupedComputed?.length > 0">
         <ion-item-group v-for="group in allGroupedComputed" :key="group.id" :hidden="group.hide">
           <ion-item-divider sticky>
-            <ion-label>{{ formatTime(group.startTime, timeZone) }}</ion-label>
+            <ion-label>{{ formatTime(group.startTime, timeZone, hour24) }}</ion-label>
           </ion-item-divider>
 
           <ion-item-sliding
@@ -89,8 +89,8 @@
               <ion-label>
                 <h3>{{ session.name }}</h3>
                 <p>
-                  {{ formatTime(session.timeStart, timeZone) }} &mdash; {{ formatTime(session.timeEnd, timeZone) }}:
-                  {{ session.location }}
+                  {{ formatTime(session.timeStart, timeZone, hour24) }} &mdash;
+                  {{ formatTime(session.timeEnd, timeZone, hour24) }}: {{ session.location }}
                 </p>
               </ion-label>
               <ion-icon
@@ -348,7 +348,9 @@ const filterSummary = computed(() =>
   [favoritesOnly.value && 'Favorites', tracksFiltered.value && trackSummary.value].filter(Boolean).join(', '),
 );
 const queryText = ref('');
-const timeZone = computed<string>(() => store.state.sessions.timeZone);
+// The conference time zone, or the device time zone when the setting to use the conference one is off.
+const timeZone = computed<string>(() => store.getters.scheduleTimeZone);
+const hour24 = computed<boolean>(() => store.getters.hour24);
 const days = computed<ScheduleDayTab[]>(() =>
   store.state.sessions.schedule.map((day: any) => ({
     date: day.date,

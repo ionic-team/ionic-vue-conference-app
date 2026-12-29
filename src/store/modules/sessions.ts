@@ -94,6 +94,9 @@ const sessionStore: Module<SessionState, {}> = {
     updateFavoriteFilter(state, sessionIds: number[]) {
       state.favoriteSessions = sessionIds;
     },
+    clearFavorites(state) {
+      state.favoriteSessions = [];
+    },
     setTracks(state, tracks) {
       state.tracks = tracks;
     },
@@ -183,6 +186,9 @@ const sessionStore: Module<SessionState, {}> = {
     },
     updateFavoriteFilter({ commit }, sessionIds: number[]) {
       commit('updateFavoriteFilter', sessionIds);
+    },
+    clearFavorites({ commit }) {
+      commit('clearFavorites');
     },
     setSelectedTrackFilters({ commit }, trackFilters) {
       commit('updateSelectedTrackFilters', trackFilters);
