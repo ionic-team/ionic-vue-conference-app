@@ -1,4 +1,5 @@
 import { SplashScreen } from '@capacitor/splash-screen';
+import { defineCustomElements as definePwaElements } from '@ionic/pwa-elements/loader';
 import { IonicVue } from '@ionic/vue';
 import { createApp } from 'vue';
 
@@ -39,6 +40,9 @@ import '@ionic/vue/css/palettes/dark.class.css';
 
 /* Leaflet CSS */
 import 'leaflet/dist/leaflet.css';
+
+// Gives Capacitor Camera a camera view in the browser, where there is no native camera screen
+definePwaElements(window);
 
 const app = createApp(App).use(IonicVue).use(router).use(store);
 

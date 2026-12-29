@@ -1,54 +1,117 @@
 <template>
-  <ion-page>
+  <ion-page class="page-signup">
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start">
           <ion-menu-button></ion-menu-button>
         </ion-buttons>
-        <ion-title>Signup</ion-title>
+        <ion-title>Sign Up</ion-title>
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
-      <div class="signup-logo">
-        <img src="/assets/img/appicon.svg" alt="Ionic Logo" />
+    <ion-content class="grouped">
+      <div class="form-header">
+        <div class="form-logo" aria-hidden="true"></div>
+        <h1>Create your account</h1>
+        <ion-text color="medium">
+          <p>Keep your favorite sessions across visits.</p>
+        </ion-text>
       </div>
 
-      <div class="signup-form">
-        <form @submit.prevent="onSignup" novalidate>
+      <form @submit.prevent="onSignup" novalidate>
+        <template v-if="isIos">
+          <ion-list inset>
+            <ion-item>
+              <ion-input
+                label="Username"
+                placeholder="Choose a username"
+                v-model="signup.username"
+                name="username"
+                type="text"
+                :spellcheck="false"
+                autocapitalize="off"
+                autocomplete="username"
+                enterkeyhint="next"
+                aria-describedby="signup-hint"
+                :class="fieldClasses('username')"
+                @ionBlur="touched.username = true"
+                required
+              ></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-input
+                label="Password"
+                placeholder="Choose a password"
+                v-model="signup.password"
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                enterkeyhint="go"
+                aria-describedby="signup-hint"
+                :class="fieldClasses('password')"
+                @ionBlur="touched.password = true"
+                required
+              >
+                <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+              </ion-input>
+            </ion-item>
+          </ion-list>
+          <ion-note id="signup-hint" class="group-footer form-hint" :class="{ 'form-hint-error': missing }">
+            {{ missing }}
+          </ion-note>
+        </template>
+
+        <div v-else class="form-fields">
           <ion-input
-            label="Username"
-            labelPlacement="stacked"
+            label-placement="floating"
             fill="solid"
             v-model="signup.username"
             name="username"
             type="text"
+            :spellcheck="false"
+            autocapitalize="off"
+            autocomplete="username"
+            enterkeyhint="next"
+            placeholder="Choose a username"
             error-text="Username is required"
-            :class="{ 'ion-touched': touched.username || submitted, 'ion-invalid': !signup.username }"
+            :class="fieldClasses('username')"
             @ionBlur="touched.username = true"
             required
-          ></ion-input>
-
+          >
+            <div slot="label">Username <ion-text color="danger" aria-hidden="true">*</ion-text></div>
+          </ion-input>
           <ion-input
-            label="Password"
-            labelPlacement="stacked"
+            label-placement="floating"
             fill="solid"
             v-model="signup.password"
             name="password"
             type="password"
+            autocomplete="new-password"
+            enterkeyhint="go"
+            placeholder="Choose a password"
             error-text="Password is required"
-            :class="{ 'ion-touched': touched.password || submitted, 'ion-invalid': !signup.password }"
+            :class="fieldClasses('password')"
             @ionBlur="touched.password = true"
             required
-          ></ion-input>
+          >
+            <div slot="label">Password <ion-text color="danger" aria-hidden="true">*</ion-text></div>
+            <ion-input-password-toggle slot="end"></ion-input-password-toggle>
+          </ion-input>
+        </div>
 
-          <ion-row>
-            <ion-col>
-              <ion-button type="submit" expand="block">Create</ion-button>
-            </ion-col>
-          </ion-row>
-        </form>
-      </div>
+        <div class="form-actions">
+          <ion-button type="submit" expand="block">Create Account</ion-button>
+        </div>
+        <p class="form-switch">
+          Already have an account?
+          <ion-button @click="onSignin" fill="clear" size="small">Sign in</ion-button>
+        </p>
+      </form>
+
+      <ion-note class="form-demo-note">
+        <ion-icon :icon="informationCircleOutline" aria-hidden="true"></ion-icon>
+        This demo accepts any username and password.
+      </ion-note>
     </ion-content>
   </ion-page>
 </template>
@@ -63,55 +126,42 @@ import {
   IonButton,
   IonContent,
   IonTitle,
+  IonIcon,
   IonInput,
-  IonRow,
-  IonCol,
+  IonInputPasswordToggle,
+  IonItem,
+  IonList,
+  IonNote,
+  IonText,
+  getMode,
+  useIonRouter,
 } from '@ionic/vue';
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { informationCircleOutline } from 'ionicons/icons';
 
+import { useRequiredFields } from '@/composables/useRequiredFields';
 import { useStore } from '@/store';
 
-interface UserOptions {
-  username: string;
-  password: string;
-}
+const isIos = getMode() === 'ios';
 
-const router = useRouter();
+const ionRouter = useIonRouter();
 const store = useStore();
-const signup = ref<UserOptions>({ username: '', password: '' });
-const submitted = ref(false);
-// A required field shows its error once it has been touched or the form is submitted.
-const touched = ref({ username: false, password: false });
+
+const {
+  values: signup,
+  touched,
+  fieldClasses,
+  missing,
+  validate,
+} = useRequiredFields({ username: 'Username', password: 'Password' });
 
 const onSignup = async () => {
-  submitted.value = true;
-
-  if (signup.value.username && signup.value.password) {
-    await store.dispatch('signUp', signup.value.username);
-    router.push('/tabs/schedule');
+  if (validate()) {
+    await store.dispatch('signUp', signup.username);
+    ionRouter.navigate('/tabs/schedule', 'root', 'push');
   }
 };
+
+const onSignin = () => {
+  ionRouter.navigate('/signin', 'root', 'push');
+};
 </script>
-
-<style scoped>
-.signup-logo {
-  min-height: 200px;
-
-  padding: 20px 0;
-
-  text-align: center;
-}
-
-.signup-logo img {
-  max-width: 150px;
-}
-
-.signup-form {
-  padding: 16px;
-}
-
-ion-input {
-  margin-bottom: 10px;
-}
-</style>

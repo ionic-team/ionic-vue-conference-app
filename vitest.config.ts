@@ -3,7 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue({
+      // Keep images from public/ like "/assets/img/..." as plain paths, which Vitest cannot load as files on Windows
+      template: { transformAssetUrls: { includeAbsolute: false } },
+    }),
+  ],
   test: {
     globals: true,
     environment: 'jsdom',

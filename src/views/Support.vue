@@ -1,27 +1,5 @@
-<style scoped>
-.support-logo {
-  min-height: 200px;
-
-  padding: 20px 0;
-
-  text-align: center;
-}
-
-.support-logo img {
-  max-width: 150px;
-}
-
-.list {
-  margin-bottom: 0;
-}
-
-.support-form {
-  padding: 16px;
-}
-</style>
-
 <template>
-  <ion-page>
+  <ion-page ref="page" class="page-support">
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start">
@@ -31,33 +9,65 @@
       </ion-toolbar>
     </ion-header>
 
-    <ion-content>
-      <div class="support-logo">
-        <img src="/assets/img/appicon.svg" alt="Ionic Logo" />
+    <ion-content ref="content" class="grouped">
+      <div class="form-header">
+        <div class="form-logo form-logo-small" aria-hidden="true"></div>
+        <h1>How can we help?</h1>
+        <ion-text color="medium">
+          <p>Send the conference team a message.</p>
+        </ion-text>
       </div>
 
-      <div class="support-form">
-        <form @submit.prevent="submit" novalidate>
+      <form @submit.prevent="submit" novalidate>
+        <template v-if="isIos">
+          <ion-list inset>
+            <ion-item>
+              <ion-textarea
+                label="Message"
+                label-placement="stacked"
+                placeholder="Describe your question or issue"
+                v-model="support.message"
+                name="supportQuestion"
+                :rows="6"
+                ref="field"
+                aria-describedby="support-hint"
+                :class="fieldClasses('message')"
+                @ionBlur="touched.message = true"
+                required
+              ></ion-textarea>
+            </ion-item>
+          </ion-list>
+          <ion-note id="support-hint" class="group-footer form-hint" :class="{ 'form-hint-error': missing }">
+            {{ missing ?? 'Ask a question or tell us what went wrong' }}
+          </ion-note>
+        </template>
+
+        <div v-else class="form-fields">
           <ion-textarea
-            label="Enter your support message below"
-            labelPlacement="stacked"
+            label="Message"
+            label-placement="floating"
             fill="solid"
-            v-model="supportMessage"
+            v-model="support.message"
             name="supportQuestion"
             :rows="6"
+            ref="field"
+            placeholder="Describe your question or issue"
             error-text="Support message is required"
-            :class="{ 'ion-touched': touched || submitted, 'ion-invalid': !supportMessage }"
-            @ionBlur="touched = true"
+            :class="fieldClasses('message')"
+            @ionBlur="touched.message = true"
             required
           ></ion-textarea>
+        </div>
 
-          <ion-row>
-            <ion-col>
-              <ion-button expand="block" type="submit">Submit</ion-button>
-            </ion-col>
-          </ion-row>
-        </form>
-      </div>
+        <div class="form-actions">
+          <ion-button expand="block" type="submit">Send</ion-button>
+        </div>
+      </form>
+
+      <ion-note class="form-demo-note">
+        <ion-icon :icon="informationCircleOutline" aria-hidden="true"></ion-icon>
+        This is a demo. No real support requests will be submitted.
+      </ion-note>
     </ion-content>
   </ion-page>
 </template>
@@ -72,31 +82,72 @@ import {
   IonButton,
   IonContent,
   IonTitle,
+  IonIcon,
+  IonItem,
+  IonList,
+  IonNote,
+  IonText,
   IonTextarea,
-  IonRow,
-  IonCol,
   alertController,
+  getMode,
   toastController,
 } from '@ionic/vue';
-import { ref, onMounted } from 'vue';
+import { informationCircleOutline } from 'ionicons/icons';
+import { onMounted, onUnmounted, useTemplateRef } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 
-const supportMessage = ref('');
-const submitted = ref(false);
-// The required message shows once the field has been touched or the form is submitted.
-const touched = ref(false);
+import { useRequiredFields } from '@/composables/useRequiredFields';
 
-onMounted(async () => {
-  const toast = await toastController.create({
-    message: 'This does not actually send a support request.',
-    duration: 3000,
-  });
-  await toast.present();
-});
+const isIos = getMode() === 'ios';
+
+const page = useTemplateRef<{ $el: HTMLElement }>('page');
+const content = useTemplateRef<{ $el: HTMLIonContentElement }>('content');
+const field = useTemplateRef<{ $el: HTMLElement }>('field');
+
+const {
+  values: support,
+  touched,
+  fieldClasses,
+  missing,
+  validate,
+  reset,
+} = useRequiredFields({ message: 'Support message' });
+
+// On a short Android screen, showing the whole message above the keyboard would leave the logo cut off under the
+// toolbar, so start the page at the heading instead
+const keepLogoClear = async () => {
+  const pageEl = page.value?.$el;
+  const fieldEl = field.value?.$el;
+  if (isIos || !pageEl || !content.value || !fieldEl?.contains(document.activeElement)) {
+    return;
+  }
+
+  const scrollEl = await content.value.$el.getScrollElement();
+  const top = scrollEl.getBoundingClientRect().top - scrollEl.scrollTop;
+  // Positions within the page, whatever it is scrolled to now
+  const offset = (el: Element | null): { top: number; bottom: number } => {
+    const rect = el?.getBoundingClientRect() ?? { top: 0, bottom: 0 };
+    return { top: rect.top - top, bottom: rect.bottom - top };
+  };
+  const logo = offset(pageEl.querySelector('.form-logo'));
+  const heading = offset(pageEl.querySelector('.form-header h1'));
+  const message = offset(fieldEl);
+
+  // The least the page has to scroll to show the whole message
+  const needed = message.bottom - scrollEl.clientHeight;
+  const cutsLogo = needed > logo.top && needed < logo.bottom;
+  const atHeading = heading.top - 8;
+  if (cutsLogo && message.bottom - atHeading <= scrollEl.clientHeight) {
+    scrollEl.scrollTo({ top: atHeading, behavior: 'smooth' });
+  }
+};
+
+onMounted(() => window.addEventListener('ionKeyboardDidShow', keepLogoClear));
+onUnmounted(() => window.removeEventListener('ionKeyboardDidShow', keepLogoClear));
 
 // Leaving with an unsent message asks first, so it is not lost by accident.
 onBeforeRouteLeave(async () => {
-  if (!supportMessage.value.trim()) {
+  if (!support.message.trim()) {
     return true;
   }
 
@@ -114,20 +165,21 @@ onBeforeRouteLeave(async () => {
 });
 
 const submit = async () => {
-  submitted.value = true;
-
-  if (supportMessage.value) {
-    supportMessage.value = '';
-    submitted.value = false;
-    touched.value = false;
-
-    // Close the notice shown when the page opens, if it is still up, so the two toasts do not stack.
-    await toastController.dismiss().catch(() => undefined);
-    const toast = await toastController.create({
-      message: 'Your support request has been sent.',
-      duration: 3000,
-    });
-    await toast.present();
+  if (!validate()) {
+    return;
   }
+
+  reset();
+
+  // Replace a confirmation that is still open, so two quick sends do not stack their toasts
+  if (await toastController.getTop()) {
+    await toastController.dismiss();
+  }
+
+  const toast = await toastController.create({
+    message: 'Your message was not sent. This is a demo.',
+    duration: 3000,
+  });
+  await toast.present();
 };
 </script>

@@ -78,23 +78,27 @@ export const openSchedule = async (page: Page): Promise<void> => {
   await expect(sessionLink(page, 'Breakfast')).toBeVisible({ timeout: DATA_TIMEOUT });
 };
 
+/* A visible form field by its label. On iOS, Ionic briefly clones a focused input while it scrolls it into view. */
+export const textbox = (page: Page, name: string): Locator =>
+  visible(page.getByRole('textbox', { name })).and(page.locator(':not(.cloned-input)'));
+
 export const fillCredentials = async (page: Page, username: string, password: string): Promise<void> => {
-  await visible(page.getByRole('textbox', { name: 'Username' })).fill(username);
-  await visible(page.getByRole('textbox', { name: 'Password' })).fill(password);
+  await textbox(page, 'Username').fill(username);
+  await textbox(page, 'Password').fill(password);
 };
 
-export const openLogin = async (page: Page): Promise<void> => {
+export const openSignin = async (page: Page): Promise<void> => {
   const menu = await openMenu(page);
-  await menu.getByRole('link', { name: 'Login' }).click();
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(visibleTitle(page)).toHaveText('Login');
+  await menu.getByRole('link', { name: /^Sign In/ }).click();
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(visibleTitle(page)).toHaveText('Sign In');
 };
 
-/* Logs in from the menu's Login page, which then opens the schedule. */
-export const login = async (page: Page, username: string): Promise<void> => {
-  await openLogin(page);
+/* Signs in from the menu's Sign In card, which then opens the schedule. */
+export const signIn = async (page: Page, username: string): Promise<void> => {
+  await openSignin(page);
   await fillCredentials(page, username, 'secret');
-  await visible(page.getByRole('button', { name: 'Login' })).click();
+  await visible(page.getByRole('button', { name: 'Sign In' })).click();
   await expect(page).toHaveURL(/\/tabs\/schedule$/);
 };
 

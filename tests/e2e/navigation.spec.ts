@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
-import { button, DATA_TIMEOUT, openMenu, openSchedule, visible, visibleTitle } from './helpers';
+import { button, DATA_TIMEOUT, isIos, openMenu, openSchedule, textbox, visible, visibleTitle } from './helpers';
 
 // The About page has no toolbar title; its content starts with an "About" heading instead.
 const expectAboutPage = async (page: Page): Promise<void> => {
@@ -30,15 +30,15 @@ test.describe('Navigation', () => {
       { link: 'Speakers', url: /\/tabs\/speakers$/, title: 'Speakers' },
       { link: 'Map', url: /\/tabs\/map$/, title: 'Map' },
       { link: 'About', url: /\/tabs\/about$/, title: null },
-      { link: 'Login', url: /\/login$/, title: 'Login' },
+      { link: /^Sign In/, url: /\/signin$/, title: 'Sign In' },
       { link: 'Support', url: /\/support$/, title: 'Support' },
-      { link: 'Signup', url: /\/signup$/, title: 'Signup' },
+      { link: 'Settings', url: /\/settings$/, title: 'Settings' },
       { link: 'Schedule', url: /\/tabs\/schedule$/, title: 'Schedule' },
     ];
 
     for (const { link, url, title } of pages) {
       const menu = await openMenu(page);
-      await menu.getByRole('link', { name: link }).click();
+      await menu.getByRole('link', { name: link, exact: typeof link === 'string' }).click();
 
       await expect(page).toHaveURL(url);
       await expect(menu).toBeHidden();
@@ -47,7 +47,62 @@ test.describe('Navigation', () => {
       } else {
         await expectAboutPage(page);
       }
+      // The menu marks the page that is open
+      if (typeof link === 'string') {
+        await expect(page.locator('ion-menu ion-item.selected')).toHaveText(link);
+      }
     }
+  });
+
+  test('the side menu changes pages without a page transition', async ({ page }) => {
+    for (const { name, title } of [
+      { name: /^Sign In/, title: 'Sign In' },
+      { name: 'Support', title: 'Support' },
+      { name: 'Schedule', title: 'Schedule' },
+    ]) {
+      const menu = await openMenu(page);
+      // Collect every page that animates while the menu link changes the page
+      await page.evaluate(() => {
+        const w = window as unknown as { animatedPages: string[]; pagePoll: number };
+        w.animatedPages = [];
+        w.pagePoll = window.setInterval(() => {
+          for (const animation of document.getAnimations()) {
+            const target = (animation.effect as KeyframeEffect | null)?.target;
+            const animatedPage = target?.closest('ion-router-outlet .ion-page');
+            if (animatedPage && !target?.closest('ion-menu')) {
+              w.animatedPages.push(animatedPage.className);
+            }
+          }
+        }, 10);
+      });
+      await menu.getByRole('link', { name, exact: typeof name === 'string' }).click();
+      await expect(visibleTitle(page)).toHaveText(title);
+      await page.waitForTimeout(600);
+
+      const animatedPages = await page.evaluate(() => {
+        const w = window as unknown as { animatedPages: string[]; pagePoll: number };
+        window.clearInterval(w.pagePoll);
+        return w.animatedPages;
+      });
+      expect(animatedPages, `${title} should not slide in`).toEqual([]);
+    }
+  });
+
+  test('the menu shows the conference and groups its pages', async ({ page }) => {
+    const menu = await openMenu(page);
+
+    await expect(menu.locator('.menu-brand')).toContainText('Ionic Conference');
+    await expect(menu.locator('.menu-brand')).toContainText('May 15–17, 2047');
+    await expect(menu.locator('.menu-brand')).toContainText('Madison, WI');
+    await expect(menu.locator('.menu-guest')).toContainText('Save your favorites');
+    await expect(menu.locator('ion-list-header')).toHaveText(['Conference', 'App']);
+    await expect(menu.locator('.menu-user')).toHaveCount(0);
+  });
+
+  test('an unknown address opens the schedule', async ({ page }) => {
+    await page.goto('/no-such-page');
+
+    await expect(page).toHaveURL(/\/tabs\/schedule$/);
   });
 
   test('the tab bar reaches each tab', async ({ page }) => {
@@ -63,6 +118,8 @@ test.describe('Navigation', () => {
 
       await expect(page).toHaveURL(url);
       await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+      // The menu marks the same page as the tab bar
+      await expect(page.locator('ion-menu ion-item.selected')).toHaveText(name);
       if (name === 'About') {
         await expectAboutPage(page);
       } else {
@@ -166,7 +223,8 @@ test.describe('Navigation', () => {
     const menu = await openMenu(page);
     await menu.getByRole('link', { name: 'Support' }).click();
 
-    await expect(page.getByText('This does not actually send a support request.')).toBeVisible();
+    await expect(visible(page.getByText('This is a demo. No real support requests will be submitted.'))).toBeVisible();
+    await expect(page.locator('ion-toast')).toHaveCount(0);
   });
 
   test('the Support page confirms when a message is sent', async ({ page }) => {
@@ -174,28 +232,35 @@ test.describe('Navigation', () => {
     await menu.getByRole('link', { name: 'Support' }).click();
     await expect(visibleTitle(page)).toHaveText('Support');
 
-    const message = visible(page.getByRole('textbox', { name: 'Enter your support message below' }));
+    const message = textbox(page, 'Message');
     await message.fill('The schedule is great!');
-    await visible(page.getByRole('button', { name: 'Submit' })).click();
+    await visible(page.getByRole('button', { name: 'Send' })).click();
 
-    await expect(page.getByText('Your support request has been sent.')).toBeVisible();
+    const toast = page.locator('ion-toast').filter({ hasText: 'Your message was not sent. This is a demo.' });
+    await expect(toast).toBeVisible();
     await expect(message).toHaveValue('');
-    await expect(page.getByText('Support message is required')).toBeHidden();
+    await expect(visible(page.getByText('Support message is required'))).toHaveCount(0);
+    // The toast closes on its own and sits clear of the Send button
+    const toastBox = await toast.locator('.toast-wrapper').boundingBox();
+    const sendBox = await visible(page.getByRole('button', { name: 'Send' })).boundingBox();
+    expect(toastBox!.y).toBeGreaterThan(sendBox!.y + sendBox!.height);
+    await expect(toast).toHaveCount(0, { timeout: 6000 });
   });
 
-  test('the Support page shows the confirmation even while the notice is still open', async ({ page }) => {
+  test('the Support page shows one confirmation when two messages are sent quickly', async ({ page }) => {
     const menu = await openMenu(page);
     await menu.getByRole('link', { name: 'Support' }).click();
-    await visible(page.getByRole('textbox', { name: 'Enter your support message below' })).fill(
-      'The schedule is great!',
-    );
-    await expect(page.getByText('This does not actually send a support request.')).toBeVisible();
+    const message = textbox(page, 'Message');
+    const send = visible(page.getByRole('button', { name: 'Send' }));
 
-    await visible(page.getByRole('button', { name: 'Submit' })).click();
+    await message.fill('The schedule is great!');
+    await send.click();
+    await expect(page.getByText('Your message was not sent. This is a demo.')).toBeVisible();
+    await message.fill('So is the map!');
+    await send.click();
 
-    await expect(page.getByText('Your support request has been sent.')).toBeVisible();
-    // Sending closes the notice before the confirmation opens. Count the toasts right away instead of
-    // waiting, since the notice also closes on its own after 3 seconds.
+    await expect(page.getByText('Your message was not sent. This is a demo.')).toBeVisible();
+    // The confirmation closes on its own after 3 seconds, so count the toasts once instead of waiting for it to go.
     expect(await visible(page.locator('ion-toast')).count()).toBe(1);
   });
 
@@ -203,13 +268,21 @@ test.describe('Navigation', () => {
     const menu = await openMenu(page);
     await menu.getByRole('link', { name: 'Support' }).click();
     await expect(visibleTitle(page)).toHaveText('Support');
+    const send = visible(page.getByRole('button', { name: 'Send' }));
+    // Only iOS shows a hint under the group, which the error replaces
+    const hint = visible(page.getByText('Ask a question or tell us what went wrong'));
+    await expect(hint).toHaveCount((await isIos(page)) ? 1 : 0);
+    const sendTop = (await send.boundingBox())?.y;
 
-    await visible(page.getByRole('button', { name: 'Submit' })).click();
+    await send.click();
 
     await expect(visible(page.getByText('Support message is required'))).toBeVisible();
-    await expect(page.getByText('Your support request has been sent.')).toHaveCount(0);
+    await expect(hint).toHaveCount(0);
+    // The error fills the line kept for it under the field, so the form does not move
+    expect((await send.boundingBox())?.y).toBe(sendTop);
+    await expect(page.getByText('Your message was not sent. This is a demo.')).toHaveCount(0);
 
-    await visible(page.getByRole('textbox', { name: 'Enter your support message below' })).fill('Hello');
+    await textbox(page, 'Message').fill('Hello');
     await expect(visible(page.getByText('Support message is required'))).toHaveCount(0);
   });
 
@@ -217,11 +290,11 @@ test.describe('Navigation', () => {
     let menu = await openMenu(page);
     await menu.getByRole('link', { name: 'Support' }).click();
     await expect(visibleTitle(page)).toHaveText('Support');
-    const message = visible(page.getByRole('textbox', { name: 'Enter your support message below' }));
+    const message = textbox(page, 'Message');
     await message.fill('Unsent message');
 
     menu = await openMenu(page);
-    await menu.getByRole('link', { name: 'Schedule' }).click();
+    await menu.getByRole('link', { name: 'Schedule', exact: true }).click();
     const alert = page.getByRole('alertdialog', { name: 'Leave this page?' });
     await expect(alert).toContainText('Your support message will not be submitted.');
     await alert.getByRole('button', { name: 'Stay' }).click();
@@ -232,7 +305,7 @@ test.describe('Navigation', () => {
     await expect(message).toHaveValue('Unsent message');
 
     menu = await openMenu(page);
-    await menu.getByRole('link', { name: 'Schedule' }).click();
+    await menu.getByRole('link', { name: 'Schedule', exact: true }).click();
     await alert.getByRole('button', { name: 'Leave' }).click();
 
     await expect(page).toHaveURL(/\/tabs\/schedule$/);
@@ -243,7 +316,7 @@ test.describe('Navigation', () => {
     let menu = await openMenu(page);
     await menu.getByRole('link', { name: 'Support' }).click();
     await expect(visibleTitle(page)).toHaveText('Support');
-    const message = visible(page.getByRole('textbox', { name: 'Enter your support message below' }));
+    const message = textbox(page, 'Message');
     await message.fill('Unsent message');
 
     menu = await openMenu(page);
@@ -269,7 +342,7 @@ test.describe('Navigation', () => {
     await menu.getByRole('link', { name: 'Support' }).click();
     await expect(visibleTitle(page)).toHaveText('Support');
 
-    await (await openMenu(page)).getByRole('link', { name: 'Schedule' }).click();
+    await (await openMenu(page)).getByRole('link', { name: 'Schedule', exact: true }).click();
 
     await expect(page).toHaveURL(/\/tabs\/schedule$/);
     await expect(visibleTitle(page)).toHaveText('Schedule');
