@@ -10,15 +10,16 @@ import type { Session } from '@/store/modules/sessions';
 
 const session = (overrides: Partial<Session>): Session => ({
   id: 1,
-  timeStart: '8:00 am',
-  timeEnd: '9:00 am',
+  timeStart: '2047-05-15T08:00:00-05:00',
+  timeEnd: '2047-05-15T09:00:00-05:00',
   name: 'Session',
   location: 'Hall 1',
   description: '',
   speakerIds: [],
   tracks: ['Ionic'],
   selectedTrackFilters: [],
-  groupTime: '8:00 am',
+  date: '2047-05-15',
+  groupTime: '2047-05-15T08:00:00-05:00',
   ...overrides,
 });
 
@@ -140,12 +141,12 @@ describe('sessions getters', () => {
 
   it('finds the start time of the earliest session', () => {
     store.commit('updateSessions', [
-      session({ id: 1, timeStart: '10:30:00' }),
-      session({ id: 2, timeStart: '08:15:00' }),
-      session({ id: 3, timeStart: '09:00:00' }),
+      session({ id: 1, timeStart: '2047-05-16T08:00:00-05:00' }),
+      session({ id: 2, timeStart: '2047-05-15T08:15:00-05:00' }),
+      session({ id: 3, timeStart: '2047-05-15T09:00:00-05:00' }),
     ]);
 
-    expect(store.getters.conferenceStart).toBe('08:15:00');
+    expect(store.getters.conferenceStart).toBe('2047-05-15T08:15:00-05:00');
   });
 
   it('has no conference start without sessions', () => {
@@ -184,19 +185,32 @@ describe('sessions actions', () => {
 
     expect(fetch).toHaveBeenCalledWith('/data/data.json');
     expect(store.state.sessions.schedule).toEqual(conferenceData.schedule);
-    expect(store.state.sessions.sessions).toHaveLength(5);
+    expect(store.state.sessions.timeZone).toBe('America/Chicago');
+    expect(store.state.sessions.sessions).toHaveLength(7);
     expect(store.state.sessions.sessions[1]).toEqual({
       id: 2,
-      timeStart: '9:30 am',
-      timeEnd: '9:45 am',
+      timeStart: '2047-05-15T09:30:00-05:00',
+      timeEnd: '2047-05-15T09:45:00-05:00',
       name: 'Getting Started with Ionic',
       location: 'Hall 2',
       description: 'Mobile devices and browsers are now advanced enough...',
       speakerIds: [1],
       tracks: ['Ionic'],
       selectedTrackFilters: [],
-      groupTime: '9:15 am',
+      date: '2047-05-15',
+      groupTime: '2047-05-15T09:15:00-05:00',
     });
+  });
+
+  it('loads the sessions of every day, each with its day', async () => {
+    stubFetch();
+
+    await store.dispatch('loadSessionData');
+
+    const keynote = store.state.sessions.sessions.find((s) => s.name === 'Keynote: The Future of Ionic')!;
+    expect(keynote.id).toBe(6);
+    expect(keynote.date).toBe('2047-05-16');
+    expect(keynote.speakerIds).toEqual([2]);
   });
 
   it('links sessions to their speakers by name and defaults missing fields', async () => {

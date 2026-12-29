@@ -1,4 +1,3 @@
-import { parse as parseDate } from 'date-fns';
 import type { Module } from 'vuex';
 
 export interface Session {
@@ -11,6 +10,8 @@ export interface Session {
   speakerIds: number[];
   tracks: string[];
   selectedTrackFilters: string[];
+  // The schedule day (YYYY-MM-DD) the session is on
+  date: string;
   groupTime: string;
   hide?: boolean;
 }
@@ -30,6 +31,8 @@ export interface SessionState {
   selectedTrackFilters: string[];
   isFirstLoad: boolean;
   schedule: any[];
+  // IANA time zone of the venue, for example "America/Chicago"
+  timeZone: string;
 }
 
 export interface SessionGroup {
@@ -48,6 +51,7 @@ const defaultState = (): SessionState => ({
   selectedTrackFilters: [],
   isFirstLoad: true,
   schedule: [],
+  timeZone: '',
 });
 
 const sessionStore: Module<SessionState, {}> = {
@@ -58,6 +62,9 @@ const sessionStore: Module<SessionState, {}> = {
     },
     updateSchedule(state, schedule: any[]) {
       state.schedule = schedule;
+    },
+    setTimeZone(state, timeZone: string) {
+      state.timeZone = timeZone;
     },
     setSearchText(state, searchText: string) {
       state.searchText = searchText;
@@ -104,24 +111,29 @@ const sessionStore: Module<SessionState, {}> = {
           return response.json();
         })
         .then((data) => {
+          commit('setTimeZone', data.timeZone);
           commit('updateSchedule', data.schedule);
 
           // Create a map of speaker names to IDs
           const speakerNameToId = new Map(data.speakers.map((s: any) => [s.name, parseInt(s.id)]));
 
-          const sessions = data.schedule[0].groups.flatMap((group: any) =>
-            group.sessions.map((session: any) => ({
-              id: parseInt(session.id),
-              timeStart: session.timeStart,
-              timeEnd: session.timeEnd,
-              name: session.name,
-              location: session.location,
-              description: session.description || '',
-              speakerIds: (session.speakerNames || []).map((name: string) => speakerNameToId.get(name)),
-              tracks: session.tracks,
-              selectedTrackFilters: [],
-              groupTime: group.time,
-            })),
+          // The sessions of every day, each with the day it is on
+          const sessions = data.schedule.flatMap((day: any) =>
+            day.groups.flatMap((group: any) =>
+              group.sessions.map((session: any) => ({
+                id: parseInt(session.id),
+                timeStart: session.timeStart,
+                timeEnd: session.timeEnd,
+                name: session.name,
+                location: session.location,
+                description: session.description || '',
+                speakerIds: (session.speakerNames || []).map((name: string) => speakerNameToId.get(name)),
+                tracks: session.tracks,
+                selectedTrackFilters: [],
+                date: day.date,
+                groupTime: group.time,
+              })),
+            ),
           );
           commit('updateSessions', sessions);
 
@@ -178,13 +190,7 @@ const sessionStore: Module<SessionState, {}> = {
   },
   getters: {
     conferenceStart(state) {
-      const firstSession = state.sessions
-        .concat()
-        .sort(
-          (a, b) =>
-            parseDate(a.timeStart, 'HH:mm:ss', new Date()).valueOf() -
-            parseDate(b.timeStart, 'HH:mm:ss', new Date()).valueOf(),
-        )[0];
+      const firstSession = state.sessions.concat().sort((a, b) => Date.parse(a.timeStart) - Date.parse(b.timeStart))[0];
       return firstSession ? firstSession.timeStart : null;
     },
     allTracks(state) {

@@ -11,11 +11,11 @@ const { store } = vi.hoisted(() => ({
 vi.mock('vuex', () => ({ useStore: () => store.current }));
 vi.mock('@/router', () => ({ default: { push: vi.fn() } }));
 vi.mock('@ionic/vue', async () => {
-  const { ionInput, ionTags } = await import('./ionicStubs');
+  const { ionTags } = await import('./ionicStubs');
   return {
     ...ionTags('IonContent', 'IonHeader', 'IonToolbar', 'IonPage', 'IonButtons', 'IonMenuButton', 'IonButton'),
     ...ionTags('IonIcon', 'IonList', 'IonLabel', 'IonItem', 'IonText', 'IonSelect', 'IonSelectOption', 'IonPopover'),
-    IonDatetime: ionInput('ion-datetime'),
+    ...ionTags('IonDatetime'),
     popoverController: { getTop: vi.fn() },
   };
 });
@@ -28,33 +28,48 @@ const mountAbout = async (schedule: { date: string }[] = []) => {
   return { wrapper, state };
 };
 
-// The Date row shows the conference date.
-const shownDate = (wrapper: Awaited<ReturnType<typeof mountAbout>>['wrapper']) =>
+const days = [{ date: '2047-05-15' }, { date: '2047-05-16' }, { date: '2047-05-17' }];
+
+// The Dates row shows the conference days as one range.
+const shownDates = (wrapper: Awaited<ReturnType<typeof mountAbout>>['wrapper']) =>
   wrapper
     .findAll('ion-item')
-    .find((item) => item.text().startsWith('Date'))!
+    .find((item) => item.text().startsWith('Dates'))!
     .find('ion-text')
     .text();
 
 enableAutoUnmount(afterEach);
 
 describe('About', () => {
-  it('shows the date of the loaded schedule', async () => {
+  it('shows the days of the loaded schedule as one range', async () => {
     const { wrapper, state } = await mountAbout();
-    expect(shownDate(wrapper)).toBe('May 17, 2047');
+    expect(shownDates(wrapper)).toBe('');
 
-    state.sessions.schedule = [{ date: '2047-05-18' }];
+    state.sessions.schedule = days;
     await nextTick();
 
-    expect(shownDate(wrapper)).toBe('May 18, 2047');
+    expect(shownDates(wrapper)).toBe('May 15–17, 2047');
   });
 
-  it('shows the date picked in the date picker', async () => {
-    const { wrapper } = await mountAbout([{ date: '2047-05-17' }]);
+  it('describes the conference as three days taking place over its days', async () => {
+    const { wrapper } = await mountAbout(days);
 
-    await wrapper.find('input').setValue('2047-05-20');
+    expect(wrapper.find('p').text()).toContain('is a three-day event taking place May 15–17, 2047, featuring talks');
+  });
 
-    expect(shownDate(wrapper)).toBe('May 20, 2047');
-    expect(wrapper.find('p').text()).toContain('May 20, 2047');
+  it('shows the conference days read-only in the Dates calendar', async () => {
+    const { wrapper } = await mountAbout(days);
+    const calendar = wrapper.find('ion-datetime');
+
+    expect(calendar.attributes()).toMatchObject({ presentation: 'date', multiple: 'true' });
+    expect(calendar.attributes('readonly')).toBeDefined();
+    expect(calendar.attributes('max')).toBeUndefined();
+    expect(calendar.attributes('value')).toBe('2047-05-15,2047-05-16,2047-05-17');
+  });
+
+  it('names the Wifi network after the year of the first day', async () => {
+    const { wrapper } = await mountAbout(days);
+
+    expect(wrapper.text()).toContain('ica2047');
   });
 });

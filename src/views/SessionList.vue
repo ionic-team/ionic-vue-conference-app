@@ -29,15 +29,21 @@
           </ion-button>
         </ion-buttons>
       </ion-toolbar>
+      <ion-toolbar v-if="!isIos">
+        <schedule-day-segment :days="days" :value="shownDay" @select="selectDay"></schedule-day-segment>
+      </ion-toolbar>
     </ion-header>
 
-    <ion-content :fullscreen="true">
+    <ion-content ref="content" :fullscreen="true">
       <ion-header collapse="condense">
         <ion-toolbar>
           <ion-title size="large">Schedule</ion-title>
         </ion-toolbar>
         <ion-toolbar>
           <ion-searchbar v-model="queryText" @ionInput="updateSearchTerm" placeholder="Search"></ion-searchbar>
+        </ion-toolbar>
+        <ion-toolbar v-if="isIos">
+          <schedule-day-segment :days="days" :value="shownDay" @select="selectDay"></schedule-day-segment>
         </ion-toolbar>
       </ion-header>
 
@@ -69,7 +75,7 @@
       <ion-list v-show="allGroupedComputed?.length > 0">
         <ion-item-group v-for="group in allGroupedComputed" :key="group.id" :hidden="group.hide">
           <ion-item-divider sticky>
-            <ion-label>{{ group.startTime }}</ion-label>
+            <ion-label>{{ formatTime(group.startTime, timeZone) }}</ion-label>
           </ion-item-divider>
 
           <ion-item-sliding
@@ -83,7 +89,7 @@
               <ion-label>
                 <h3>{{ session.name }}</h3>
                 <p>
-                  {{ session.timeStart }} &mdash; {{ session.timeEnd }}:
+                  {{ formatTime(session.timeStart, timeZone) }} &mdash; {{ formatTime(session.timeEnd, timeZone) }}:
                   {{ session.location }}
                 </p>
               </ion-label>
@@ -306,7 +312,10 @@ import { useStore } from 'vuex';
 
 import SessionListFilter from './SessionListFilter.vue';
 
+import type { ScheduleDayTab } from '@/components/ScheduleDaySegment.vue';
+import ScheduleDaySegment from '@/components/ScheduleDaySegment.vue';
 import type { ScheduleFilter, Session } from '@/store/modules/sessions';
+import { formatDayLong, formatDayShort, formatTime } from '@/util/scheduleTime';
 
 type GroupedSession = {
   id: string;
@@ -339,6 +348,17 @@ const filterSummary = computed(() =>
   [favoritesOnly.value && 'Favorites', tracksFiltered.value && trackSummary.value].filter(Boolean).join(', '),
 );
 const queryText = ref('');
+const timeZone = computed<string>(() => store.state.sessions.timeZone);
+const days = computed<ScheduleDayTab[]>(() =>
+  store.state.sessions.schedule.map((day: any) => ({
+    date: day.date,
+    label: formatDayShort(day.date),
+    fullLabel: formatDayLong(day.date),
+  })),
+);
+// The picked day, or the first day until one is picked
+const selectedDay = ref('');
+const shownDay = computed(() => selectedDay.value || days.value[0]?.date || '');
 const allGroupedRef = ref<GroupedSession[]>([]);
 const allGroupedComputed = computed(() => {
   return allGroupedRef.value;
@@ -346,14 +366,11 @@ const allGroupedComputed = computed(() => {
 
 const slidingItem = ref(null);
 const page = ref<InstanceType<typeof IonPage> | null>(null);
+const content = ref<InstanceType<typeof IonContent> | null>(null);
 const presentingElement = ref<HTMLElement | null>(null);
 
 const groupedByStartTime = (sessions: Session[]): GroupedSession[] => {
-  const sortedSessions = [...sessions].sort((a, b) => {
-    const timeA = new Date(`1970-01-01 ${a.timeStart}`).getTime();
-    const timeB = new Date(`1970-01-01 ${b.timeStart}`).getTime();
-    return timeA - timeB;
-  });
+  const sortedSessions = [...sessions].sort((a, b) => Date.parse(a.timeStart) - Date.parse(b.timeStart));
 
   const groups: { [key: string]: Session[] } = {};
 
@@ -375,15 +392,18 @@ const groupedByStartTime = (sessions: Session[]): GroupedSession[] => {
 };
 
 const allGrouped = computed(() => {
-  if (favoritesOnly.value) {
-    return groupedByStartTime(store.getters.favoritesFiltered);
-  }
-  return groupedByStartTime(store.getters.allFiltered);
+  const sessions: Session[] = favoritesOnly.value ? store.getters.favoritesFiltered : store.getters.allFiltered;
+  return groupedByStartTime(sessions.filter((session) => session.date === shownDay.value));
 });
 
 watch(allGrouped, (newValue) => {
   allGroupedRef.value = newValue;
 });
+
+const selectDay = (date: string) => {
+  selectedDay.value = date;
+  content.value?.$el.scrollToTop();
+};
 
 const addFavorite = async (event: any, session: any) => {
   if (store.state.sessions.favoriteSessions.indexOf(session.id) !== -1) {

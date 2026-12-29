@@ -41,6 +41,8 @@ vi.mock('@ionic/vue', async () => ({
     'IonFab',
     'IonFabButton',
     'IonFabList',
+    'IonSegment',
+    'IonSegmentButton',
   ),
   alertController: { create: alertCreate },
   modalController: { create: modalCreate },
@@ -99,6 +101,54 @@ describe('SessionList', () => {
       { time: '10:00 am', sessions: ['Migrating to Vue'] },
     ]);
     expect(wrapper.find('ion-item').attributes('router-link')).toBe('/tabs/schedule/session/1');
+  });
+
+  it('shows a day row with a button for each day and selects the first day', async () => {
+    const wrapper = await mountSessionList();
+    const segment = wrapper.find('ion-segment');
+
+    expect(segment.attributes('value')).toBe('2047-05-15');
+    expect(
+      segment.findAll('ion-segment-button').map((button) => ({
+        value: button.attributes('value'),
+        label: button.text(),
+        ariaLabel: button.attributes('aria-label'),
+      })),
+    ).toEqual([
+      { value: '2047-05-15', label: 'Wed 15', ariaLabel: 'Wednesday, May 15' },
+      { value: '2047-05-16', label: 'Thu 16', ariaLabel: 'Thursday, May 16' },
+    ]);
+  });
+
+  it('shows the sessions of the selected day and scrolls to the top', async () => {
+    const wrapper = await mountSessionList();
+    const scrollToTop = vi.fn();
+    Object.assign(wrapper.find('ion-content').element, { scrollToTop });
+
+    await wrapper.find('ion-segment').trigger('ion-change', { detail: { value: '2047-05-16' } });
+    await flushPromises();
+
+    expect(groups(wrapper)).toEqual([
+      { time: '9:00 am', sessions: ['Keynote: The Future of Ionic'] },
+      { time: '12:00 pm', sessions: ['Lunch'] },
+    ]);
+    expect(wrapper.find('ion-segment').attributes('value')).toBe('2047-05-16');
+    expect(scrollToTop).toHaveBeenCalled();
+
+    await wrapper.find('ion-segment').trigger('ion-change', { detail: { value: '2047-05-15' } });
+    await flushPromises();
+
+    expect(groups(wrapper)).toHaveLength(3);
+  });
+
+  it('shows one day row, under the title toolbar', async () => {
+    const wrapper = await mountSessionList();
+
+    expect(wrapper.findAll('ion-segment')).toHaveLength(1);
+    const toolbars = wrapper.find('ion-header').findAll(':scope > ion-toolbar');
+    expect(toolbars).toHaveLength(2);
+    expect(toolbars[0].find('ion-title').text()).toBe('Schedule');
+    expect(toolbars[1].find('ion-segment').exists()).toBe(true);
   });
 
   it('shows the times and location of each session', async () => {
@@ -219,6 +269,18 @@ describe('SessionList', () => {
   describe('on iOS', () => {
     beforeEach(() => {
       mode.current = 'ios';
+    });
+
+    it('shows the day row only in the collapsing header, after the searchbar', async () => {
+      const wrapper = await mountSessionList();
+
+      expect(wrapper.findAll('ion-segment')).toHaveLength(1);
+      const [header, condenseHeader] = wrapper.findAll('ion-header');
+      expect(header.find('ion-segment').exists()).toBe(false);
+      expect(condenseHeader.attributes('collapse')).toBe('condense');
+      const toolbars = condenseHeader.findAll('ion-toolbar');
+      expect(toolbars).toHaveLength(3);
+      expect(toolbars[2].find('ion-segment').exists()).toBe(true);
     });
 
     it('shows no Filtered by line or chips when nothing is filtered', async () => {

@@ -3,31 +3,32 @@ import { vi } from 'vitest';
 
 // A trimmed-down /data/data.json with the same shape as the real one.
 export const conferenceData = {
+  timeZone: 'America/Chicago',
   schedule: [
     {
-      date: '2047-05-17',
+      date: '2047-05-15',
       groups: [
         {
-          time: '8:00 am',
+          time: '2047-05-15T08:00:00-05:00',
           sessions: [
             {
               id: '1',
               name: 'Breakfast',
-              timeStart: '8:00 am',
-              timeEnd: '9:00 am',
+              timeStart: '2047-05-15T08:00:00-05:00',
+              timeEnd: '2047-05-15T09:00:00-05:00',
               location: 'Dining Hall',
               tracks: ['Food'],
             },
           ],
         },
         {
-          time: '9:15 am',
+          time: '2047-05-15T09:15:00-05:00',
           sessions: [
             {
               id: '2',
               name: 'Getting Started with Ionic',
-              timeStart: '9:30 am',
-              timeEnd: '9:45 am',
+              timeStart: '2047-05-15T09:30:00-05:00',
+              timeEnd: '2047-05-15T09:45:00-05:00',
               location: 'Hall 2',
               description: 'Mobile devices and browsers are now advanced enough...',
               speakerNames: ['Ted Turtle'],
@@ -36,8 +37,8 @@ export const conferenceData = {
             {
               id: '3',
               name: 'Ionic Tooling',
-              timeStart: '9:45 am',
-              timeEnd: '10:00 am',
+              timeStart: '2047-05-15T09:45:00-05:00',
+              timeEnd: '2047-05-15T10:00:00-05:00',
               location: 'Executive Ballroom',
               speakerNames: ['Rachel Rabbit'],
               tracks: ['Tooling'],
@@ -45,8 +46,8 @@ export const conferenceData = {
             {
               id: '4',
               name: 'University of Ionic',
-              timeStart: '9:15 am',
-              timeEnd: '9:30 am',
+              timeStart: '2047-05-15T09:15:00-05:00',
+              timeEnd: '2047-05-15T09:30:00-05:00',
               location: 'Hall 3',
               speakerNames: ['Ellie Elephant'],
               tracks: ['Ionic'],
@@ -54,16 +55,48 @@ export const conferenceData = {
           ],
         },
         {
-          time: '10:00 am',
+          time: '2047-05-15T10:00:00-05:00',
           sessions: [
             {
               id: '5',
               name: 'Migrating to Vue',
-              timeStart: '10:00 am',
-              timeEnd: '10:15 am',
+              timeStart: '2047-05-15T10:00:00-05:00',
+              timeEnd: '2047-05-15T10:15:00-05:00',
               location: 'Hall 1',
               speakerNames: ['Rachel Rabbit', 'Ted Turtle'],
               tracks: ['Ionic', 'Vue'],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      date: '2047-05-16',
+      groups: [
+        {
+          time: '2047-05-16T09:00:00-05:00',
+          sessions: [
+            {
+              id: '6',
+              name: 'Keynote: The Future of Ionic',
+              timeStart: '2047-05-16T09:00:00-05:00',
+              timeEnd: '2047-05-16T10:00:00-05:00',
+              location: 'Grand Ballroom A',
+              speakerNames: ['Ellie Elephant'],
+              tracks: ['Ionic'],
+            },
+          ],
+        },
+        {
+          time: '2047-05-16T12:00:00-05:00',
+          sessions: [
+            {
+              id: '7',
+              name: 'Lunch',
+              timeStart: '2047-05-16T12:00:00-05:00',
+              timeEnd: '2047-05-16T13:00:00-05:00',
+              location: 'Dining Hall',
+              tracks: ['Food'],
             },
           ],
         },
