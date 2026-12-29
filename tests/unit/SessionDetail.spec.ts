@@ -3,21 +3,22 @@ import { star, starOutline } from 'ionicons/icons';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Store } from 'vuex';
 
-import { stubFetch } from './fixtures';
+import { conferenceData, stubFetch } from './fixtures';
 import { createTestStore } from './store/createTestStore';
 
 import type { StoreState } from '@/store';
 import SessionDetail from '@/views/SessionDetail.vue';
 
 const { route, testStore } = vi.hoisted(() => ({
-  route: { params: { sessionId: '2' } },
+  route: { path: '/tabs/schedule/session/2', params: { sessionId: '2' } },
   testStore: { current: null as unknown },
 }));
 
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('@/store', () => ({ useStore: () => testStore.current }));
-vi.mock('@ionic/vue', async () =>
-  (await import('./ionicStubs')).ionTags(
+vi.mock('@ionic/vue', async () => ({
+  getMode: () => 'md',
+  ...(await import('./ionicStubs')).ionTags(
     'IonPage',
     'IonHeader',
     'IonToolbar',
@@ -29,9 +30,11 @@ vi.mock('@ionic/vue', async () =>
     'IonLabel',
     'IonItem',
     'IonBackButton',
-    'IonText',
+    'IonAvatar',
+    'IonChip',
+    'IonListHeader',
   ),
-);
+}));
 
 let store: Store<StoreState>;
 
@@ -49,6 +52,7 @@ enableAutoUnmount(afterEach);
 
 beforeEach(() => {
   stubFetch();
+  route.path = '/tabs/schedule/session/2';
   route.params.sessionId = '2';
   store = createTestStore();
   testStore.current = store;
@@ -63,10 +67,28 @@ describe('SessionDetail', () => {
     const wrapper = await mountSessionDetail();
 
     expect(wrapper.find('h1').text()).toBe('Getting Started with Ionic');
-    expect(wrapper.find('.session-track-ionic').text()).toBe('Ionic');
-    expect(wrapper.find('ion-text').text()).toContain('Wednesday, May 15');
-    expect(wrapper.find('ion-text').text()).toContain('9:30 am – 9:45 am');
-    expect(wrapper.find('ion-text').text()).toContain('Hall 2');
+    expect(wrapper.findAll('.category-chip').map((chip) => chip.text())).toEqual(['Ionic']);
+    expect(wrapper.find('.category-chip').attributes('style')).toBe('--category-color: var(--ion-color-ionic);');
+    expect(wrapper.find('.session-info').text()).toContain('Wednesday, May 15');
+    expect(wrapper.find('.session-info').text()).toContain('9:30 am – 9:45 am');
+    expect(wrapper.find('.session-info').text()).toContain('Hall 2');
+    expect(wrapper.find('.session-info').text()).toContain('15-minute session');
+    expect(wrapper.find('.date-tile-month').text()).toBe('May');
+    expect(wrapper.find('.date-tile-day').text()).toBe('15');
+  });
+
+  it('shows the event badge instead of a category chip for a general event', async () => {
+    const data = structuredClone(conferenceData);
+    Object.assign(data.schedule[0].groups[0].sessions[0], { categories: [], eventType: 'Food & Drink' });
+    stubFetch(data);
+    route.path = '/tabs/schedule/session/1';
+    route.params.sessionId = '1';
+
+    const wrapper = await mountSessionDetail();
+
+    expect(wrapper.find('h1').text()).toBe('Breakfast');
+    expect(wrapper.find('.event-badge').text()).toBe('Food & Drink');
+    expect(wrapper.find('.category-chip').exists()).toBe(false);
   });
 
   it('finds a session on a later day and shows its day', async () => {
@@ -74,9 +96,9 @@ describe('SessionDetail', () => {
 
     const wrapper = await mountSessionDetail();
 
-    expect(wrapper.find('h1').text()).toBe('Keynote: The Future of Ionic');
-    expect(wrapper.find('ion-text').text()).toContain('Thursday, May 16');
-    expect(wrapper.find('ion-text').text()).toContain('9:00 am – 10:00 am');
+    expect(wrapper.find('h1').text()).toBe("Keynote: What's Next for Cross-Platform Development");
+    expect(wrapper.find('.session-info').text()).toContain('Thursday, May 16');
+    expect(wrapper.find('.session-info').text()).toContain('9:00 am – 10:00 am');
   });
 
   it('shows the times in the device time zone when the conference time zone is turned off', async () => {
@@ -89,8 +111,8 @@ describe('SessionDetail', () => {
     await store.dispatch('setConferenceTimeZone', false);
     await flushPromises();
 
-    expect(wrapper.find('ion-text').text()).toContain('Wednesday, May 15');
-    expect(wrapper.find('ion-text').text()).toContain('10:30 am – 10:45 am');
+    expect(wrapper.find('.session-info').text()).toContain('Wednesday, May 15');
+    expect(wrapper.find('.session-info').text()).toContain('10:30 am – 10:45 am');
   });
 
   it('shows the session whose id is in the route', async () => {
@@ -126,5 +148,30 @@ describe('SessionDetail', () => {
 
     await favoriteButton(wrapper).trigger('click');
     expect(label()).toBe('Add favorite');
+  });
+
+  describe('speakers', () => {
+    const speakerItems = (wrapper: Awaited<ReturnType<typeof mountSessionDetail>>) =>
+      wrapper.findAll('ion-item').filter((item) => item.find('ion-avatar').exists());
+
+    it('lists the session speakers', async () => {
+      const wrapper = await mountSessionDetail();
+
+      expect(speakerItems(wrapper).map((item) => item.find('h3').text())).toEqual(['Ted Turtle']);
+    });
+
+    it('opens a speaker in the schedule tab when the session was opened from the schedule', async () => {
+      const wrapper = await mountSessionDetail();
+
+      expect(speakerItems(wrapper)[0].attributes('router-link')).toMatch(/^\/tabs\/schedule\/speaker\/\d+$/);
+    });
+
+    it('opens a speaker in the speakers tab when the session was opened from a speaker', async () => {
+      route.path = '/tabs/speakers/session/2';
+
+      const wrapper = await mountSessionDetail();
+
+      expect(speakerItems(wrapper)[0].attributes('router-link')).toMatch(/^\/tabs\/speakers\/speaker\/\d+$/);
+    });
   });
 });

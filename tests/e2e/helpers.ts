@@ -11,9 +11,15 @@ export const visibleTitle = (page: Page): Locator => visible(page.locator('ion-t
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/* The link that opens a session from the schedule. */
+// The conference categories, which label each session card before its name
+const CATEGORIES = ['Ionic', 'Angular', 'React', 'Vue', 'Design', 'Tooling', 'Community'];
+// General events have an event badge instead of a category chip
+const EVENT_TYPES = ['Registration', 'Food & Drink', 'Break', 'Conference Event', 'Social Event'];
+const CARD_LABELS = [...CATEGORIES, ...EVENT_TYPES].map(escapeRegExp).join('|');
+
+/* The link that opens a session from the schedule. Its name starts with its category chips or event badge, if any. */
 export const sessionLink = (page: Page, name: string): Locator =>
-  visible(page.getByRole('link', { name: new RegExp(`^${escapeRegExp(name)} `) }));
+  visible(page.getByRole('link', { name: new RegExp(`^(?:(?:${CARD_LABELS}) )*${escapeRegExp(name)} `) }));
 
 /* A session's sliding item on the schedule (its text lives here, not in the link's shadow root). */
 export const sessionItem = (page: Page, name: string): Locator =>
@@ -21,7 +27,7 @@ export const sessionItem = (page: Page, name: string): Locator =>
     has: page.getByRole('heading', { name, exact: true }),
   });
 
-/* A day's tab in the schedule's day row, by its full name such as "Thursday, May 16". */
+/* A day's tab in the schedule's day row, by its full name such as "Tuesday, October 15". */
 export const dayTab = (page: Page, day: string): Locator => visible(page.getByRole('tab', { name: day, exact: true }));
 
 /* Shows the sessions of a day by picking it in the day row. */
@@ -75,7 +81,7 @@ export const openSchedule = async (page: Page): Promise<void> => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page).toHaveURL(/\/tabs\/schedule$/);
-  await expect(sessionLink(page, 'Breakfast')).toBeVisible({ timeout: DATA_TIMEOUT });
+  await expect(sessionLink(page, 'Registration and Badge Pickup')).toBeVisible({ timeout: DATA_TIMEOUT });
 };
 
 /* A visible form field by its label. On iOS, Ionic briefly clones a focused input while it scrolls it into view. */
@@ -125,6 +131,8 @@ export const openMenu = async (page: Page): Promise<Locator> => {
 
 /* Swipes a session's sliding item to the left to reveal its options. */
 export const swipeOpen = async (page: Page, slidingItem: Locator): Promise<void> => {
+  // Center the item so the floating share button at the bottom of the schedule does not cover it.
+  await slidingItem.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   // A sliding item ignores a new swipe while it is still animating closed.
   await expect(slidingItem).not.toHaveClass(/item-sliding-active-slide/);
   const box = await slidingItem.boundingBox();

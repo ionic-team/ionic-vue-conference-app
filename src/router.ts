@@ -79,6 +79,12 @@ const routes: RouteRecordRaw[] = [
         beforeEnter: ensureSessionData,
       },
       {
+        path: 'schedule/speaker/:speakerId',
+        name: 'schedule-speaker-detail',
+        component: () => import('@/views/SpeakerDetail.vue'),
+        beforeEnter: ensureSpeakerData,
+      },
+      {
         path: 'speakers',
         name: 'speakers',
         component: () => import('@/views/SpeakerList.vue'),

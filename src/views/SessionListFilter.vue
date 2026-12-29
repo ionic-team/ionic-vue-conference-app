@@ -18,20 +18,25 @@
     <ion-content>
       <ion-list :lines="isIos ? 'inset' : 'full'">
         <ion-item>
-          <ion-icon v-if="isIos" slot="start" :icon="star" color="medium"></ion-icon>
+          <ion-icon slot="start" :icon="star" color="medium"></ion-icon>
 
           <ion-toggle v-model="showFavoritesOnly">Favorites only</ion-toggle>
         </ion-item>
       </ion-list>
 
       <ion-list :lines="isIos ? 'inset' : 'full'">
-        <ion-list-header>Tracks</ion-list-header>
+        <ion-list-header>Categories</ion-list-header>
 
-        <ion-item v-for="track in tracks" :key="track.name" :data-track="track.name.toLowerCase()">
-          <ion-icon v-if="isIos" slot="start" :icon="track.icon" color="medium"></ion-icon>
+        <ion-item
+          v-for="category in categoryRows"
+          :key="category.name"
+          :data-category="category.name.toLowerCase()"
+          :style="{ '--category-color': category.color }"
+        >
+          <span class="category-dot" slot="start" aria-hidden="true"></span>
 
-          <ion-checkbox v-model="track.isChecked">
-            {{ track.name }}
+          <ion-checkbox v-model="category.isChecked">
+            {{ category.name }}
           </ion-checkbox>
         </ion-item>
       </ion-list>
@@ -76,6 +81,24 @@
 .ios ion-list-header {
   margin-top: 10px;
 }
+
+/* Each category is marked by a dot in its color, centered under the Favorites star */
+.category-dot {
+  flex-shrink: 0;
+
+  width: 12px;
+  height: 12px;
+
+  margin-inline: 7px 23px;
+
+  border-radius: 50%;
+
+  background: var(--category-color);
+}
+
+.md .category-dot {
+  margin-inline: 6px 38px;
+}
 </style>
 
 <script lang="ts" setup>
@@ -97,45 +120,21 @@ import {
   modalController,
   getMode,
 } from '@ionic/vue';
-import {
-  logoIonic,
-  logoVue,
-  peopleCircle,
-  hammer,
-  build,
-  colorPalette,
-  construct,
-  restaurant,
-  documents,
-  compass,
-  star,
-} from 'ionicons/icons';
+import { star } from 'ionicons/icons';
 import { ref, onMounted } from 'vue';
 
 import store from '@/store';
 import type { ScheduleFilter } from '@/store/modules/sessions';
+import { GENERAL_FILTER } from '@/store/modules/sessions';
 
 const isIos = getMode() === 'ios';
 
-const iconMap: { [key: string]: string } = {
-  Ionic: logoIonic,
-  Vue: logoVue,
-  Communication: peopleCircle,
-  Tooling: hammer,
-  Services: build,
-  Design: colorPalette,
-  Workshop: construct,
-  Food: restaurant,
-  Documentation: documents,
-  Navigation: compass,
-};
-
 const props = defineProps({
-  excludedTracks: {
+  excludedCategories: {
     type: Array,
     default: () => [],
   },
-  allTracks: {
+  allCategories: {
     type: Array,
     default: () => [],
   },
@@ -147,18 +146,30 @@ const props = defineProps({
 
 const showFavoritesOnly = ref(props.favoritesOnly);
 
-const tracks = ref<{ name: string; icon: string; isChecked: boolean }[]>([]);
+// General and the conference categories, each with a checkbox
+const categoryRows = ref<{ name: string; color: string; isChecked: boolean }[]>([]);
 const isFirstLoad = store.state.sessions.isFirstLoad;
 
 onMounted(() => {
-  const availableTracks = props.allTracks.length ? props.allTracks : [];
-  const trackFilters = store.state.sessions.trackFilters;
+  const availableCategories = props.allCategories.length ? props.allCategories : [];
+  const categoryFilters = store.state.sessions.categoryFilters;
 
-  tracks.value = availableTracks.map((track: any) => ({
-    name: track.name,
-    icon: iconMap[track.name] || '',
-    isChecked: isFirstLoad ? true : trackFilters.includes(track.name),
-  }));
+  // Events like meals have no category, so General is a separate row for general events
+  const general = {
+    name: GENERAL_FILTER,
+    color: 'var(--ion-color-general)',
+    isChecked: isFirstLoad ? true : categoryFilters.includes(GENERAL_FILTER),
+  };
+
+  // Sort the rows alphabetically by name
+  categoryRows.value = [
+    general,
+    ...availableCategories.map((category: any) => ({
+      name: category.name,
+      color: `var(--ion-color-${category.name.toLowerCase()})`,
+      isChecked: isFirstLoad ? true : categoryFilters.includes(category.name),
+    })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
 
   if (isFirstLoad) store.commit('setFirstLoad', false);
 });
@@ -166,8 +177,8 @@ onMounted(() => {
 const dismiss = () => modalController.dismiss();
 
 const applyFilters = () => {
-  const trackFilters = tracks.value.filter((t) => t.isChecked).map((t) => t.name);
-  const filter: ScheduleFilter = { trackFilters, favoritesOnly: showFavoritesOnly.value };
+  const categoryFilters = categoryRows.value.filter((c) => c.isChecked).map((c) => c.name);
+  const filter: ScheduleFilter = { categoryFilters, favoritesOnly: showFavoritesOnly.value };
 
   modalController.dismiss(filter);
 };
@@ -178,6 +189,6 @@ const reset = () => {
 };
 
 const selectAll = (check: boolean) => {
-  tracks.value.forEach((track) => (track.isChecked = check));
+  categoryRows.value.forEach((category) => (category.isChecked = check));
 };
 </script>

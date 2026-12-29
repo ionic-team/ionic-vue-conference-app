@@ -27,11 +27,13 @@ test.describe('Speakers', () => {
     const burt = speakerCard(page, 'Burt Bear');
     await expect(burt.getByRole('img', { name: 'Burt Bear profile picture' })).toBeVisible();
     await expect(burt.getByRole('heading', { level: 3 })).toHaveText([
-      'The Ionic Package',
-      'Push Notifications in Ionic',
-      'Capacitor Plugins',
-      'Offline-First Apps',
-      'Performance Tips',
+      'Modern Angular for Ionic Apps',
+      'State Management with Pinia',
+      'Modern Build Tooling for Ionic Apps',
+      'Lightning Talks',
+      'Sharing Components Across Frameworks',
+      'Panel: Angular, React or Vue?',
+      'Sharing Code Between Vue Web and Ionic Apps',
       'About Burt Bear',
     ]);
   });
@@ -152,12 +154,14 @@ test.describe('Speakers', () => {
   });
 
   test('opens the session detail from a session on the speaker card', async ({ page }) => {
-    await speakerCard(page, 'Burt Bear').getByRole('button', { name: 'The Ionic Package' }).click();
+    await speakerCard(page, 'Burt Bear').getByRole('button', { name: 'Modern Build Tooling for Ionic Apps' }).click();
 
-    await expect(page).toHaveURL(/\/tabs\/speakers\/session\/15$/);
-    const session = tabPage(page).filter({ has: page.getByRole('heading', { name: 'The Ionic Package', level: 1 }) });
-    await expect(session).toContainText('1:30 pm – 2:00 pm');
-    await expect(session).toContainText('Grand Ballroom B');
+    await expect(page).toHaveURL(/\/tabs\/speakers\/session\/34$/);
+    const session = tabPage(page).filter({
+      has: page.getByRole('heading', { name: 'Modern Build Tooling for Ionic Apps', level: 1 }),
+    });
+    await expect(session).toContainText('11:00 am – 11:30 am');
+    await expect(session).toContainText('Hall of Ideas E');
   });
 
   test('the back button returns from the speaker detail to the speaker list', async ({ page }) => {

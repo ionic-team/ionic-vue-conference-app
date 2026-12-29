@@ -1,5 +1,8 @@
 import type { Module } from 'vuex';
 
+// The filter name for general events like meals, which have no category
+export const GENERAL_FILTER = 'General';
+
 export interface Session {
   id: number;
   timeStart: string;
@@ -8,8 +11,10 @@ export interface Session {
   location: string;
   description: string;
   speakerIds: number[];
-  tracks: string[];
-  selectedTrackFilters: string[];
+  categories: string[];
+  // The event type of a general event with no category, such as "Food & Drink", shown as its badge
+  eventType?: string;
+  selectedCategoryFilters: string[];
   // The schedule day (YYYY-MM-DD) the session is on
   date: string;
   groupTime: string;
@@ -18,17 +23,17 @@ export interface Session {
 
 /* What the schedule filter passes back when Done is tapped. */
 export interface ScheduleFilter {
-  trackFilters: string[];
+  categoryFilters: string[];
   favoritesOnly: boolean;
 }
 
 export interface SessionState {
   searchText: string;
-  trackFilters: string[];
+  categoryFilters: string[];
   sessions: Session[];
   favoriteSessions: number[];
-  tracks: any[];
-  selectedTrackFilters: string[];
+  categories: any[];
+  selectedCategoryFilters: string[];
   isFirstLoad: boolean;
   schedule: any[];
   // IANA time zone of the venue, for example "America/Chicago"
@@ -44,11 +49,11 @@ export interface SessionGroup {
 // A function, so every store gets its own copy instead of sharing one object.
 const defaultState = (): SessionState => ({
   searchText: '',
-  trackFilters: [],
+  categoryFilters: [],
   sessions: [],
   favoriteSessions: [],
-  tracks: [],
-  selectedTrackFilters: [],
+  categories: [],
+  selectedCategoryFilters: [],
   isFirstLoad: true,
   schedule: [],
   timeZone: '',
@@ -69,19 +74,19 @@ const sessionStore: Module<SessionState, {}> = {
     setSearchText(state, searchText: string) {
       state.searchText = searchText;
     },
-    addTrackFilter(state, trackName: string) {
-      if (!state.trackFilters.includes(trackName)) {
-        state.trackFilters.push(trackName);
+    addCategoryFilter(state, categoryName: string) {
+      if (!state.categoryFilters.includes(categoryName)) {
+        state.categoryFilters.push(categoryName);
       }
     },
-    removeTrackFilter(state, trackName: string) {
-      state.trackFilters = state.trackFilters.filter((tn) => tn !== trackName);
+    removeCategoryFilter(state, categoryName: string) {
+      state.categoryFilters = state.categoryFilters.filter((name) => name !== categoryName);
     },
-    updateTrackFilters(state, trackNames: string[]) {
-      state.trackFilters = trackNames;
+    updateCategoryFilters(state, categoryNames: string[]) {
+      state.categoryFilters = categoryNames;
     },
-    updateSelectedTrackFilters(state, trackFilters) {
-      state.selectedTrackFilters = trackFilters;
+    updateSelectedCategoryFilters(state, categoryFilters) {
+      state.selectedCategoryFilters = categoryFilters;
     },
     addFavorite(state, sessionId: number) {
       if (!state.favoriteSessions.includes(sessionId)) {
@@ -97,8 +102,8 @@ const sessionStore: Module<SessionState, {}> = {
     clearFavorites(state) {
       state.favoriteSessions = [];
     },
-    setTracks(state, tracks) {
-      state.tracks = tracks;
+    setCategories(state, categories) {
+      state.categories = categories;
     },
     setFirstLoad(state, value: boolean) {
       state.isFirstLoad = value;
@@ -131,8 +136,9 @@ const sessionStore: Module<SessionState, {}> = {
                 location: session.location,
                 description: session.description || '',
                 speakerIds: (session.speakerNames || []).map((name: string) => speakerNameToId.get(name)),
-                tracks: session.tracks,
-                selectedTrackFilters: [],
+                categories: session.categories,
+                eventType: session.eventType,
+                selectedCategoryFilters: [],
                 date: day.date,
                 groupTime: group.time,
               })),
@@ -140,10 +146,10 @@ const sessionStore: Module<SessionState, {}> = {
           );
           commit('updateSessions', sessions);
 
-          // If this is the first load, initialize all tracks as selected
+          // If this is the first load, initialize all categories as selected
           if (state.isFirstLoad) {
-            const allTracks = [...new Set(sessions.flatMap((s: Session) => s.tracks))];
-            commit('updateTrackFilters', allTracks);
+            const allCategories = [...new Set(sessions.flatMap((s: Session) => s.categories))];
+            commit('updateCategoryFilters', [GENERAL_FILTER, ...allCategories]);
             commit('setFirstLoad', false);
           }
         })
@@ -151,7 +157,7 @@ const sessionStore: Module<SessionState, {}> = {
           console.error('Error loading session data:', error);
         });
     },
-    fetchTracks({ commit }) {
+    fetchCategories({ commit }) {
       return fetch('/data/data.json')
         .then((response) => {
           if (!response.ok) {
@@ -160,23 +166,23 @@ const sessionStore: Module<SessionState, {}> = {
           return response.json();
         })
         .then((data) => {
-          commit('setTracks', data.tracks);
+          commit('setCategories', data.categories);
         })
         .catch((error) => {
-          console.error('Error loading tracks data:', error);
+          console.error('Error loading categories data:', error);
         });
     },
     setSearchText({ commit }, searchText: string) {
       commit('setSearchText', searchText);
     },
-    addTrackFilter({ commit }, trackName: string) {
-      commit('addTrackFilter', trackName);
+    addCategoryFilter({ commit }, categoryName: string) {
+      commit('addCategoryFilter', categoryName);
     },
-    removeTrackFilter({ commit }, trackName: string) {
-      commit('removeTrackFilter', trackName);
+    removeCategoryFilter({ commit }, categoryName: string) {
+      commit('removeCategoryFilter', categoryName);
     },
-    updateTrackFilters({ commit }, trackNames: string[]) {
-      commit('updateTrackFilters', trackNames);
+    updateCategoryFilters({ commit }, categoryNames: string[]) {
+      commit('updateCategoryFilters', categoryNames);
     },
     addFavorite({ commit }, sessionId: number) {
       commit('addFavorite', sessionId);
@@ -190,8 +196,8 @@ const sessionStore: Module<SessionState, {}> = {
     clearFavorites({ commit }) {
       commit('clearFavorites');
     },
-    setSelectedTrackFilters({ commit }, trackFilters) {
-      commit('updateSelectedTrackFilters', trackFilters);
+    setSelectedCategoryFilters({ commit }, categoryFilters) {
+      commit('updateSelectedCategoryFilters', categoryFilters);
     },
   },
   getters: {
@@ -199,47 +205,45 @@ const sessionStore: Module<SessionState, {}> = {
       const firstSession = state.sessions.concat().sort((a, b) => Date.parse(a.timeStart) - Date.parse(b.timeStart))[0];
       return firstSession ? firstSession.timeStart : null;
     },
-    allTracks(state) {
+    allCategories(state) {
       return state.sessions
-        .reduce((all, session) => all.concat(session.tracks), [] as string[])
-        .filter((trackName, index, array) => array.indexOf(trackName) === index)
+        .reduce((all, session) => all.concat(session.categories), [] as string[])
+        .filter((categoryName, index, array) => array.indexOf(categoryName) === index)
         .sort();
     },
-    allTracksFilter(state) {
-      return state.tracks ? state.tracks.slice().sort((a, b) => a.name.localeCompare(b.name)) : [];
+    allCategoriesFilter(state) {
+      return state.categories ? state.categories.slice().sort((a, b) => a.name.localeCompare(b.name)) : [];
     },
     allFiltered(state) {
       return state.sessions.filter((session: Session) => {
-        // If no tracks are selected, show no sessions
-        if (state.trackFilters.length === 0) return false;
-
-        // Check if session matches track filters
-        const matchesTracks = session.tracks.every((track) => state.trackFilters.includes(track));
+        // Check if session matches category filters. General events like meals have no category, so they match while General is selected.
+        const matchesCategories = session.categories.length
+          ? session.categories.every((category) => state.categoryFilters.includes(category))
+          : state.categoryFilters.includes(GENERAL_FILTER);
 
         // Check if session matches search text
         const matchesSearch = state.searchText
           ? session.name.toLowerCase().includes(state.searchText.toLowerCase())
           : true;
 
-        return matchesTracks && matchesSearch;
+        return matchesCategories && matchesSearch;
       });
     },
     favoritesFiltered(state) {
       return state.sessions.filter((session: Session) => {
         if (!state.favoriteSessions.includes(session.id)) return false;
 
-        // If no tracks are selected, show no sessions
-        if (state.trackFilters.length === 0) return false;
-
-        // Check if session matches track filters
-        const matchesTracks = session.tracks.every((track) => state.trackFilters.includes(track));
+        // Check if session matches category filters. General events like meals have no category, so they match while General is selected.
+        const matchesCategories = session.categories.length
+          ? session.categories.every((category) => state.categoryFilters.includes(category))
+          : state.categoryFilters.includes(GENERAL_FILTER);
 
         // Check if session matches search text
         const matchesSearch = state.searchText
           ? session.name.toLowerCase().includes(state.searchText.toLowerCase())
           : true;
 
-        return matchesTracks && matchesSearch;
+        return matchesCategories && matchesSearch;
       });
     },
   },

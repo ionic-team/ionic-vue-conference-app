@@ -34,7 +34,7 @@
       </ion-toolbar>
     </ion-header>
 
-    <ion-content ref="content" :fullscreen="true">
+    <ion-content ref="content" :fullscreen="true" :scroll-events="true" @ion-scroll="onScroll($event.detail.scrollTop)">
       <ion-header collapse="condense">
         <ion-toolbar>
           <ion-title size="large">Schedule</ion-title>
@@ -61,37 +61,66 @@
           <ion-ripple-effect></ion-ripple-effect>
         </button>
         <button
-          :class="['filter-chip', 'ion-activatable', { 'filter-chip-selected': tracksFiltered }]"
+          :class="['filter-chip', 'ion-activatable', { 'filter-chip-selected': categoriesFiltered }]"
           aria-haspopup="dialog"
           @click="presentFilter"
         >
-          <ion-icon v-if="tracksFiltered" :icon="checkmark" aria-hidden="true"></ion-icon>
-          {{ tracksFiltered ? trackSummary : 'Tracks' }}
+          <ion-icon v-if="categoriesFiltered" :icon="checkmark" aria-hidden="true"></ion-icon>
+          {{ categoriesFiltered ? categorySummary : 'Categories' }}
           <ion-icon :icon="caretDown" aria-hidden="true"></ion-icon>
           <ion-ripple-effect></ion-ripple-effect>
         </button>
       </div>
 
-      <ion-list v-show="allGroupedComputed?.length > 0">
+      <ion-list class="session-list" lines="none" v-show="allGroupedComputed?.length > 0">
         <ion-item-group v-for="group in allGroupedComputed" :key="group.id" :hidden="group.hide">
           <ion-item-divider sticky>
             <ion-label>{{ formatTime(group.startTime, timeZone, hour24) }}</ion-label>
           </ion-item-divider>
 
+          <!-- Each session is a card tinted in its first category color, and general events like meals have no category -->
           <ion-item-sliding
             v-for="session in group.sessions"
             :key="session.id"
-            :data-track="session.tracks[0].toLowerCase()"
+            :class="['session-card', { 'session-card-general': !session.categories.length }]"
+            :style="
+              session.categories.length
+                ? {
+                    '--category-color': categoryColor(session.categories[0]),
+                    '--category-surface': categorySurface(session.categories[0]),
+                  }
+                : undefined
+            "
             :hidden="session.hide"
             ref="slidingItem"
           >
-            <ion-item :router-link="'/tabs/schedule/session/' + session.id">
+            <ion-item :router-link="'/tabs/schedule/session/' + session.id" :detail="false">
               <ion-label>
+                <div v-if="session.categories.length" class="category-chips">
+                  <ion-chip
+                    v-for="category in session.categories"
+                    :key="category"
+                    class="category-chip"
+                    :style="{ '--category-color': categoryColor(category) }"
+                    >{{ category }}</ion-chip
+                  >
+                </div>
+                <div v-else-if="session.eventType" class="category-chips">
+                  <ion-chip class="event-badge">{{ session.eventType }}</ion-chip>
+                </div>
                 <h3>{{ session.name }}</h3>
                 <p>
-                  {{ formatTime(session.timeStart, timeZone, hour24) }} &mdash;
-                  {{ formatTime(session.timeEnd, timeZone, hour24) }}: {{ session.location }}
+                  {{ formatTime(session.timeStart, timeZone, hour24) }} &ndash;
+                  {{ formatTime(session.timeEnd, timeZone, hour24) }} &middot; {{ session.location }}
                 </p>
+                <div v-if="sessionSpeakers(session).length" class="session-speakers">
+                  <span class="speaker-avatars" aria-hidden="true">
+                    <ion-avatar v-for="speaker in sessionSpeakers(session)" :key="speaker.id"
+                      ><img :src="speaker.profilePic" alt=""
+                    /></ion-avatar>
+                  </span>
+                  <span>{{ speakerNames(session) }}</span>
+                </div>
               </ion-label>
               <ion-icon
                 v-if="favoriteSessions.includes(session.id)"
@@ -120,7 +149,7 @@
 
       <ion-list-header v-show="allGroupedComputed?.length === 0"> No Sessions Found </ion-list-header>
 
-      <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+      <ion-fab ref="fab" slot="fixed" vertical="bottom" horizontal="end" :class="{ 'fab-hidden': fabHidden }">
         <ion-fab-button aria-label="Share">
           <ion-icon :icon="shareSocial"></ion-icon>
         </ion-fab-button>
@@ -131,8 +160,8 @@
           <ion-fab-button color="instagram" aria-label="Instagram" @click="openSocial('Instagram')">
             <ion-icon :icon="logoInstagram"></ion-icon>
           </ion-fab-button>
-          <ion-fab-button color="twitter" aria-label="Twitter" @click="openSocial('Twitter')">
-            <ion-icon :icon="logoTwitter"></ion-icon>
+          <ion-fab-button color="x" aria-label="X" @click="openSocial('X')">
+            <ion-icon :icon="logoX"></ion-icon>
           </ion-fab-button>
           <ion-fab-button color="facebook" aria-label="Facebook" @click="openSocial('Facebook')">
             <ion-icon :icon="logoFacebook"></ion-icon>
@@ -159,6 +188,26 @@ ion-fab-button {
   --background-activated: var(--ion-background-color-step-250, #d9d9d9);
 }
 
+ion-fab {
+  transition:
+    transform 200ms ease-out,
+    opacity 200ms ease-out;
+}
+
+ion-fab.fab-hidden {
+  transform: translateY(calc(100% + 16px + var(--ion-safe-area-bottom, 0px)));
+
+  opacity: 0;
+
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ion-fab {
+    transition: none;
+  }
+}
+
 .filtered-by {
   display: block;
   width: 100%;
@@ -182,6 +231,7 @@ ion-fab-button {
   padding: 16px 16px 8px;
 }
 
+/* Material Design 2 outlined chips sit on the page surface rather than a gray fill */
 .filter-chip {
   display: inline-flex;
   position: relative;
@@ -190,9 +240,9 @@ ion-fab-button {
   height: 32px;
   padding: 0 12px;
   overflow: hidden;
-  border: 0;
+  border: 1px solid rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.12);
   border-radius: 16px;
-  background: rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.12);
+  background: transparent;
   color: rgba(var(--ion-text-color-rgb, 0, 0, 0), 0.87);
   font-family: inherit;
   font-size: 14px;
@@ -205,6 +255,7 @@ ion-fab-button {
 
 .filter-chip-selected {
   padding-inline-start: 8px;
+  border-color: transparent;
   background: rgba(var(--ion-color-primary-rgb), 0.12);
   color: var(--ion-color-primary);
 }
@@ -213,54 +264,110 @@ ion-fab-button {
   font-size: 16px;
 }
 
-ion-item-sliding[data-track='ionic'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-ionic);
+.session-list {
+  /* Leaves room below the last session for the share button and the bottom safe area */
+  padding-bottom: calc(88px + var(--ion-safe-area-bottom, 0px));
+
+  background: transparent;
 }
 
-ion-item-sliding[data-track='vue'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-vue);
+/* Bold time headers on the page background, which stick to the top while their sessions scroll */
+ion-item-divider {
+  --background: var(--ion-background-color, #ffffff);
+  --color: var(--ion-text-color, #000000);
+  --padding-start: 16px;
+
+  min-height: 40px;
+
+  border: 0;
+
+  font-size: 15px;
+  font-weight: 700;
 }
 
-ion-item-sliding[data-track='communication'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-communication);
+/* Ionic gives sliding items the full width, so let the margins narrow it instead */
+.session-card {
+  --session-card-background: var(--category-surface);
+
+  width: auto;
+
+  margin: 0 16px 10px;
+
+  border-radius: 10px;
+
+  box-shadow: var(--session-card-outline, none);
+
+  overflow: hidden;
 }
 
-ion-item-sliding[data-track='tooling'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-tooling);
+/* Material Design 2 cards are raised surfaces */
+.md .session-card {
+  border-radius: 4px;
+
+  box-shadow: var(--session-card-shadow);
 }
 
-ion-item-sliding[data-track='services'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-services);
+/* Cards are filled with their category surface and marked by a leading accent in the category color where the theme shows one */
+.session-card ion-item {
+  --background: var(--session-card-background);
+  --padding-start: 16px;
+  --inner-padding-end: 12px;
+
+  border-inline-start: var(--session-card-accent-width) solid var(--category-color);
 }
 
-ion-item-sliding[data-track='design'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-design);
+/* General events like meals have no category, so their cards use the General category colors */
+.session-card-general {
+  --category-color: var(--ion-color-general);
+  --category-surface: var(--ion-color-general-surface);
 }
 
-ion-item-sliding[data-track='workshop'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-workshop);
+.session-card ion-label {
+  margin: 14px 0;
 }
 
-ion-item-sliding[data-track='food'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-food);
+.session-card h3 {
+  margin: 8px 0 2px;
+
+  font-size: 17px;
+  font-weight: 600;
 }
 
-ion-item-sliding[data-track='documentation'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-documentation);
+/* Secondary text uses a darker step than the iOS default so it stays readable on tinted cards */
+.session-card p {
+  color: var(--ion-text-color-step-400, #666666);
+
+  font-size: 14px;
 }
 
-ion-item-sliding[data-track='navigation'] ion-label {
-  padding-left: 10px;
-  border-left: 2px solid var(--ion-color-navigation);
+.session-speakers {
+  display: flex;
+
+  align-items: center;
+
+  margin-top: 10px;
+
+  color: var(--ion-text-color-step-250, #404040);
+
+  font-size: 13px;
+
+  gap: 8px;
+}
+
+/* Speaker photos overlap like a stack */
+.speaker-avatars {
+  display: flex;
+}
+
+.speaker-avatars ion-avatar {
+  width: 26px;
+  height: 26px;
+
+  border: 2px solid var(--session-card-background);
+}
+
+.speaker-avatars ion-avatar + ion-avatar {
+  margin-inline-start: -8px;
 }
 </style>
 
@@ -271,6 +378,8 @@ import {
   IonTitle,
   IonToolbar,
   IonButtons,
+  IonAvatar,
+  IonChip,
   IonRippleEffect,
   IonMenuButton,
   IonButton,
@@ -301,7 +410,7 @@ import {
   shareSocial,
   logoVimeo,
   logoInstagram,
-  logoTwitter,
+  logoX,
   logoFacebook,
   options,
   search,
@@ -315,7 +424,9 @@ import SessionListFilter from './SessionListFilter.vue';
 import type { ScheduleDayTab } from '@/components/ScheduleDaySegment.vue';
 import ScheduleDaySegment from '@/components/ScheduleDaySegment.vue';
 import type { ScheduleFilter, Session } from '@/store/modules/sessions';
-import { formatDayLong, formatDayShort, formatTime } from '@/util/scheduleTime';
+import { GENERAL_FILTER } from '@/store/modules/sessions';
+import type { Speaker } from '@/store/modules/speakers';
+import { dayParts, formatDayLong, formatTime } from '@/util/scheduleTime';
 
 type GroupedSession = {
   id: string;
@@ -332,20 +443,29 @@ const isIos = computed(() => {
 const store = useStore();
 const favoritesOnly = ref(false);
 const favoriteSessions = computed<number[]>(() => store.state.sessions.favoriteSessions);
-const allTrackNames = computed<string[]>(() =>
-  store.getters.allTracksFilter.map((track: { name: string }) => track.name),
+const allCategoryNames = computed<string[]>(() =>
+  store.getters.allCategoriesFilter.map((category: { name: string }) => category.name),
 );
-const shownTrackNames = computed(() =>
-  allTrackNames.value.filter((name) => store.state.sessions.trackFilters.includes(name)),
+const shownCategoryNames = computed(() =>
+  allCategoryNames.value.filter((name) => store.state.sessions.categoryFilters.includes(name)),
 );
-const tracksFiltered = computed(() => shownTrackNames.value.length < allTrackNames.value.length);
-const trackSummary = computed(() =>
-  shownTrackNames.value.length === 1
-    ? shownTrackNames.value[0]
-    : `${shownTrackNames.value.length} of ${allTrackNames.value.length} Tracks`,
+const generalShown = computed(() => store.state.sessions.categoryFilters.includes(GENERAL_FILTER));
+const categoriesFiltered = computed(
+  () => shownCategoryNames.value.length < allCategoryNames.value.length || !generalShown.value,
 );
+// The Categories chip text, such as "Design" or "3 of 7 Categories", noting when General events are hidden too
+const categorySummary = computed(() => {
+  const categories =
+    shownCategoryNames.value.length === 1
+      ? shownCategoryNames.value[0]
+      : `${shownCategoryNames.value.length} of ${allCategoryNames.value.length} Categories`;
+  if (generalShown.value) {
+    return categories;
+  }
+  return shownCategoryNames.value.length === allCategoryNames.value.length ? 'No General' : `${categories}, No General`;
+});
 const filterSummary = computed(() =>
-  [favoritesOnly.value && 'Favorites', tracksFiltered.value && trackSummary.value].filter(Boolean).join(', '),
+  [favoritesOnly.value && 'Favorites', categoriesFiltered.value && categorySummary.value].filter(Boolean).join(', '),
 );
 const queryText = ref('');
 // The conference time zone, or the device time zone when the setting to use the conference one is off.
@@ -354,7 +474,7 @@ const hour24 = computed<boolean>(() => store.getters.hour24);
 const days = computed<ScheduleDayTab[]>(() =>
   store.state.sessions.schedule.map((day: any) => ({
     date: day.date,
-    label: formatDayShort(day.date),
+    ...dayParts(day.date),
     fullLabel: formatDayLong(day.date),
   })),
 );
@@ -369,6 +489,27 @@ const allGroupedComputed = computed(() => {
 const slidingItem = ref(null);
 const page = ref<InstanceType<typeof IonPage> | null>(null);
 const content = ref<InstanceType<typeof IonContent> | null>(null);
+const fab = ref<InstanceType<typeof IonFab> | null>(null);
+
+// The share button slides away while scrolling down so it does not cover the sessions
+const fabHidden = ref(false);
+let lastScrollTop = 0;
+const onScroll = async (scrollTop: number) => {
+  const delta = scrollTop - lastScrollTop;
+  // Ignore small movements so the button does not flicker
+  if (Math.abs(delta) < 8) {
+    return;
+  }
+  lastScrollTop = scrollTop;
+  // At the end of the list there is room for the button below the last session, so it comes back
+  const scrollElement = await (content.value?.$el as HTMLIonContentElement | undefined)?.getScrollElement();
+  const atEnd = !!scrollElement && scrollElement.scrollHeight - scrollElement.clientHeight - scrollTop < 24;
+  fabHidden.value = delta > 0 && scrollTop > 56 && !atEnd;
+  // Scrolling the button away also closes its list of networks
+  if (fabHidden.value) {
+    (fab.value?.$el as HTMLIonFabElement | undefined)?.close();
+  }
+};
 const presentingElement = ref<HTMLElement | null>(null);
 
 const groupedByStartTime = (sessions: Session[]): GroupedSession[] => {
@@ -401,6 +542,24 @@ const allGrouped = computed(() => {
 watch(allGrouped, (newValue) => {
   allGroupedRef.value = newValue;
 });
+
+// The theme color of a category, for example "var(--ion-color-vue)"
+const categoryColor = (category: string): string => `var(--ion-color-${category.toLowerCase()})`;
+
+// The card surface of a category, for example "var(--ion-color-design-surface)"
+const categorySurface = (category: string): string => `var(--ion-color-${category.toLowerCase()}-surface)`;
+
+// The speakers of a session, in the order the session lists them
+const sessionSpeakers = (session: Session): Speaker[] =>
+  (session.speakerIds ?? [])
+    .map((id) => store.getters.getSpeakerById(id))
+    .filter((speaker): speaker is Speaker => Boolean(speaker));
+
+// The speaker names of a session, for example "Burt Bear, Rachel Rabbit"
+const speakerNames = (session: Session): string =>
+  sessionSpeakers(session)
+    .map((speaker) => speaker.name)
+    .join(', ');
 
 const selectDay = (date: string) => {
   selectedDay.value = date;
@@ -462,15 +621,15 @@ const presentFilter = async () => {
     component: SessionListFilter,
     presentingElement: presentingElement.value,
     componentProps: {
-      excludedTracks: store.state.sessions.trackFilters,
-      allTracks: store.getters.allTracksFilter,
+      excludedCategories: store.state.sessions.categoryFilters,
+      allCategories: store.getters.allCategoriesFilter,
       favoritesOnly: favoritesOnly.value,
     },
   });
 
   modal.onDidDismiss<ScheduleFilter>().then(({ data }) => {
     if (data) {
-      store.dispatch('updateTrackFilters', data.trackFilters);
+      store.dispatch('updateCategoryFilters', data.categoryFilters);
       favoritesOnly.value = data.favoritesOnly;
     }
   });
@@ -501,7 +660,7 @@ const checkAndLoadData = async () => {
   if (allGroupedRef.value.length === 0) {
     await store.dispatch('loadSessionData');
     await store.dispatch('loadSpeakerData');
-    await store.dispatch('fetchTracks');
+    await store.dispatch('fetchCategories');
   }
 };
 
